@@ -377,6 +377,21 @@ async function handleApi(req, res, pathname) {
         fs.createReadStream(file).pipe(res);
         return;
       }
+      // L'artista può rimuovere una traccia dalla sua cartella (es. già uscita
+      // o non gli interessa più). Solo le proprie: se la traccia è di un altro
+      // artista, per lui non esiste. Stessa pulizia dell'eliminazione lato
+      // titolare (riga, richieste di modifica, file caricato), più una
+      // notifica al titolare come per le cancellazioni di prenotazione.
+      if (method === 'DELETE' && pathname.match(/^\/api\/artist\/tracks\/([^/]+)$/)) {
+        const id = pathname.split('/')[4];
+        const tr = await dbGet('SELECT * FROM tracks WHERE id = ? AND artist_id = ?', id, artist.id);
+        if (!tr) return sendJson(res, 404, { error: 'Traccia non trovata.' });
+        if (tr.filename) { try { fs.unlinkSync(path.join(UPLOAD_DIR, tr.filename)); } catch {} }
+        await dbRun('DELETE FROM tracks WHERE id = ?', tr.id);
+        await dbRun('DELETE FROM change_requests WHERE track_id = ?', tr.id);
+        await notify('track_removed', `${artist.name} ha rimosso la traccia "${tr.title}" dalla sua cartella.`);
+        return sendJson(res, 200, { ok: true });
+      }
       if (method === 'GET' && pathname === '/api/artist/requests') {
         const rows = await dbAll(`SELECT cr.*, t.title AS track_title FROM change_requests cr JOIN tracks t ON t.id = cr.track_id WHERE cr.artist_id = ? ORDER BY cr.created_at DESC`, artist.id);
         return sendJson(res, 200, { requests: rows });

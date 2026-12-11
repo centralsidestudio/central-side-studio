@@ -200,6 +200,7 @@ async function renderArtistTab(tab, el) {
                 <textarea name="note" rows="2" placeholder="Es. qui voglio cambiare la doppia, la voce più alta..."></textarea>
                 <button class="btn small" type="submit">Invia richiesta ad Alex</button>
               </form>
+              <div class="row" style="margin-top:8px"><button class="btn ghost small" data-remove-track="${t.id}" data-title="${esc(t.title)}">Rimuovi traccia</button></div>
             </div>
           </div>`;
         }).join('')}</div>`;
@@ -219,6 +220,17 @@ async function renderArtistTab(tab, el) {
         try {
           await artistApi('/api/artist/requests', { method: 'POST', body: JSON.stringify({ trackId: f.dataset.track, part: f.part.value, note: f.note.value }) });
           showOk('Richiesta inviata ad Alex.');
+          renderArtistTab('tracks', el);
+        } catch (err) { showErr(err.message); }
+      });
+      // Rimozione di una propria traccia dalla cartella (es. già uscita):
+      // conferma prima, come l'eliminazione lato titolare, poi la lista
+      // si ricarica da sola in ordine alfabetico.
+      el.querySelectorAll('[data-remove-track]').forEach((b) => b.onclick = async () => {
+        if (!confirm(`Rimuovere "${b.dataset.title}" dalla tua cartella?`)) return;
+        try {
+          await artistApi(`/api/artist/tracks/${b.dataset.removeTrack}`, { method: 'DELETE' });
+          showOk('Traccia rimossa dalla tua cartella.');
           renderArtistTab('tracks', el);
         } catch (err) { showErr(err.message); }
       });
