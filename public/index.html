@@ -29,71 +29,128 @@
   <svg class="bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
     <defs>
       <linearGradient id="chromeA" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#101010"/><stop offset=".28" stop-color="#6f6f6f"/><stop offset=".48" stop-color="#f0f0f0"/><stop offset=".66" stop-color="#8a8a8a"/><stop offset=".85" stop-color="#d8d8d8"/><stop offset="1" stop-color="#2a2a2a"/>
+        <stop offset="0" stop-color="#1a1a1a"/><stop offset=".28" stop-color="#8a8a8a"/><stop offset=".48" stop-color="#ffffff"/><stop offset=".66" stop-color="#b5b5b5"/><stop offset=".85" stop-color="#ffffff"/><stop offset="1" stop-color="#3a3a3a"/>
       </linearGradient>
       <linearGradient id="chromeB" x1="1" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#0d0d0d"/><stop offset=".3" stop-color="#9a9a9a"/><stop offset=".52" stop-color="#ffffff"/><stop offset=".72" stop-color="#555555"/><stop offset="1" stop-color="#1c1c1c"/>
+        <stop offset="0" stop-color="#141414"/><stop offset=".3" stop-color="#b0b0b0"/><stop offset=".52" stop-color="#ffffff"/><stop offset=".72" stop-color="#7a7a7a"/><stop offset="1" stop-color="#242424"/>
       </linearGradient>
       <linearGradient id="chromeSoft" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset=".5" stop-color="#8a8a8a" stop-opacity=".14"/><stop offset="1" stop-color="#ffffff" stop-opacity=".06"/>
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset=".5" stop-color="#9a9a9a" stop-opacity=".3"/><stop offset="1" stop-color="#ffffff" stop-opacity=".12"/>
       </linearGradient>
       <radialGradient id="veil" cx="50%" cy="44%" r="64%">
-        <stop offset="0" stop-color="#050505" stop-opacity="1"/><stop offset=".42" stop-color="#050505" stop-opacity=".94"/><stop offset=".62" stop-color="#050505" stop-opacity=".45"/><stop offset=".82" stop-color="#050505" stop-opacity="0"/>
+        <stop offset="0" stop-color="#050505" stop-opacity="1"/><stop offset=".34" stop-color="#050505" stop-opacity=".92"/><stop offset=".5" stop-color="#050505" stop-opacity=".3"/><stop offset=".66" stop-color="#050505" stop-opacity="0"/>
       </radialGradient>
+      <!-- Ragnatela cromata riutilizzabile SOPRA le immagini (hero + galleria):
+           stessi filamenti del riferimento, bianchi/argento su nero. Viene
+           richiamata con <use> dentro ogni .photo-frame; la lightbox resta
+           pulita perché la sua img non sta in nessun .photo-frame. -->
+      <symbol id="fx-web" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke="#ffffff" stroke-linecap="round">
+          <path d="M-10 40 C80 20 140 60 200 30 C260 0 340 30 410 10" stroke-width="2.5" opacity=".95"/>
+          <path d="M-10 120 C70 90 130 140 210 110 C290 80 350 120 410 100" stroke-width="2" opacity=".85"/>
+          <path d="M-10 220 C90 190 150 240 230 210 C310 180 360 220 410 200" stroke-width="2.5" opacity=".95"/>
+          <path d="M-10 290 C100 260 180 290 260 260 C320 240 370 270 410 250" stroke-width="2" opacity=".85"/>
+          <path d="M60 -10 C80 90 40 180 90 310" stroke-width="2" opacity=".8"/>
+          <path d="M180 -10 C160 100 210 190 170 310" stroke-width="2.5" opacity=".9"/>
+          <path d="M300 -10 C320 80 280 170 330 310" stroke-width="2" opacity=".8"/>
+          <path d="M360 -10 C340 110 380 200 350 310" stroke-width="1.5" opacity=".7"/>
+          <path d="M-10 60 C120 110 240 60 410 130" stroke-width="1.5" opacity=".7"/>
+          <path d="M-10 180 C140 230 260 170 410 240" stroke-width="1.5" opacity=".7"/>
+          <path d="M120 -10 C140 80 100 180 150 310" stroke-width="1" opacity=".55"/>
+          <path d="M250 -10 C230 90 270 190 240 310" stroke-width="1" opacity=".55"/>
+        </g>
+        <g fill="#ffffff">
+          <path d="M60 -10 C80 90 40 180 90 310 L180 310 C210 190 160 100 180 -10 Z" fill-opacity=".05"/>
+          <path d="M210 110 C290 80 350 120 410 100 L410 200 C360 220 310 180 230 210 Z" fill-opacity=".04"/>
+        </g>
+        <g fill="#ffffff">
+          <circle cx="90" cy="110" r="3" opacity=".95"/>
+          <circle cx="210" cy="110" r="2.5" opacity=".9"/>
+          <circle cx="170" cy="210" r="3" opacity=".95"/>
+          <circle cx="330" cy="190" r="2.5" opacity=".9"/>
+          <circle cx="90" cy="240" r="2" opacity=".8"/>
+        </g>
+      </symbol>
     </defs>
     <!-- Cluster alto-sinistra: membrana + filamenti dal bordo -->
     <g class="fx-drift-a" fill="none" stroke-linecap="round">
-      <path d="M-40 -40 L320 -40 C280 60 390 120 340 210 C300 285 185 305 120 245 C55 185 15 95 -40 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="1"/>
-      <path d="M-20 10 C120 40 220 90 260 190 C290 260 240 320 170 330" stroke="url(#chromeA)" stroke-width="2" opacity=".8"/>
-      <path d="M-20 120 C90 150 180 170 250 240 C300 290 330 340 320 400" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
-      <path d="M60 -20 C110 80 90 190 160 260 C200 300 260 310 310 280" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
-      <path d="M40 60 C140 120 200 200 210 280" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
-      <path d="M120 30 C180 110 230 180 300 220" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
+      <path d="M-40 -40 L340 -40 C300 60 410 130 360 220 C320 295 200 315 130 255 C60 195 15 95 -40 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="2"/>
+      <path d="M-20 10 C120 40 240 90 290 190 C320 260 270 330 190 340" stroke="url(#chromeB)" stroke-width="3.5" opacity="1"/>
+      <path d="M-20 120 C90 150 200 170 280 250 C330 300 360 350 350 410" stroke="url(#chromeA)" stroke-width="2.5" opacity=".85"/>
+      <path d="M60 -20 C110 80 90 190 160 260 C200 300 280 320 340 290" stroke="url(#chromeA)" stroke-width="2.5" opacity=".85"/>
+      <path d="M40 60 C140 120 220 200 240 290" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+      <path d="M120 30 C190 110 260 180 340 230" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+      <path d="M-20 200 C80 230 160 280 210 360" stroke="url(#chromeB)" stroke-width="2" opacity=".7"/>
     </g>
     <!-- Cluster alto-destra -->
     <g class="fx-drift-a" fill="none" stroke-linecap="round">
-      <path d="M1480 -40 L1150 -40 C1195 70 1095 130 1145 220 C1185 290 1300 305 1360 245 C1420 185 1465 95 1480 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="1"/>
-      <path d="M1460 20 C1340 60 1260 120 1220 210 C1190 280 1240 330 1310 340" stroke="url(#chromeB)" stroke-width="2" opacity=".8"/>
-      <path d="M1480 130 C1380 160 1300 190 1240 260" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
-      <path d="M1380 -20 C1340 90 1360 190 1290 260 C1250 300 1190 310 1140 280" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
-      <path d="M1330 60 C1270 130 1240 200 1250 280" stroke="url(#chromeB)" stroke-width="1" opacity=".45"/>
+      <path d="M1480 -40 L1100 -40 C1145 70 1050 130 1100 220 C1140 290 1260 315 1320 255 C1380 195 1430 95 1480 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="2"/>
+      <path d="M1460 20 C1340 60 1240 120 1190 210 C1160 280 1210 330 1290 340" stroke="url(#chromeA)" stroke-width="3.5" opacity="1"/>
+      <path d="M1480 130 C1380 160 1280 190 1210 260" stroke="url(#chromeB)" stroke-width="2.5" opacity=".85"/>
+      <path d="M1380 -20 C1340 90 1360 190 1290 260 C1250 300 1180 320 1120 290" stroke="url(#chromeB)" stroke-width="2.5" opacity=".85"/>
+      <path d="M1330 60 C1270 130 1220 200 1210 280" stroke="url(#chromeB)" stroke-width="1.5" opacity=".7"/>
+      <path d="M1460 210 C1360 240 1280 290 1230 360" stroke="url(#chromeA)" stroke-width="2" opacity=".7"/>
     </g>
     <!-- Cluster basso-sinistra -->
     <g class="fx-drift-b" fill="none" stroke-linecap="round">
-      <path d="M-40 940 L-40 640 C60 680 150 760 130 830 C112 895 40 950 -40 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="1"/>
-      <path d="M-20 880 C100 840 200 800 250 720 C280 660 240 610 170 610" stroke="url(#chromeB)" stroke-width="2" opacity=".8"/>
-      <path d="M-20 760 C90 740 180 720 240 660" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
-      <path d="M60 940 C90 850 130 780 200 740" stroke="url(#chromeB)" stroke-width="1" opacity=".45"/>
+      <path d="M-40 940 L-40 620 C70 660 170 750 150 830 C132 895 40 950 -40 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="2"/>
+      <path d="M-20 880 C100 840 210 800 270 720 C300 660 250 600 170 600" stroke="url(#chromeA)" stroke-width="3.5" opacity="1"/>
+      <path d="M-20 760 C90 740 190 720 260 660" stroke="url(#chromeB)" stroke-width="2.5" opacity=".85"/>
+      <path d="M60 940 C90 850 140 780 220 730" stroke="url(#chromeB)" stroke-width="1.5" opacity=".7"/>
+      <path d="M-20 660 C80 640 170 620 240 560" stroke="url(#chromeB)" stroke-width="2" opacity=".7"/>
     </g>
     <!-- Cluster basso-destra -->
     <g class="fx-drift-b" fill="none" stroke-linecap="round">
-      <path d="M1480 940 L1480 660 C1380 700 1300 780 1330 850 C1350 912 1420 950 1480 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="1"/>
-      <path d="M1460 880 C1340 840 1260 790 1220 710" stroke="url(#chromeA)" stroke-width="2" opacity=".8"/>
-      <path d="M1480 760 C1380 740 1300 700 1250 640 C1230 610 1240 570 1280 550" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
-      <path d="M1380 940 C1350 850 1310 780 1240 740" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
+      <path d="M1480 940 L1480 640 C1370 680 1280 770 1310 850 C1330 912 1420 950 1480 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="2"/>
+      <path d="M1460 880 C1340 840 1240 790 1190 710" stroke="url(#chromeB)" stroke-width="3.5" opacity="1"/>
+      <path d="M1480 760 C1380 740 1290 700 1230 640 C1210 610 1220 570 1260 550" stroke="url(#chromeA)" stroke-width="2.5" opacity=".85"/>
+      <path d="M1380 940 C1350 850 1300 780 1220 730" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+      <path d="M1460 660 C1360 640 1270 620 1200 560" stroke="url(#chromeA)" stroke-width="2" opacity=".7"/>
     </g>
-    <!-- Filamenti sottili a metà bordo (nascosti su mobile) -->
-    <g class="fx-far" fill="none" stroke="url(#chromeA)" stroke-width="1" stroke-linecap="round" opacity=".35">
+    <!-- Cluster metà-sinistra: membrana + filamenti dal bordo sinistro -->
+    <g class="fx-drift-b" fill="none" stroke-linecap="round">
+      <path d="M-40 380 L-40 640 C70 620 170 570 190 490 C205 420 130 370 -40 380 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="2"/>
+      <path d="M-20 420 C80 430 150 460 190 520 C210 560 190 600 140 610" stroke="url(#chromeB)" stroke-width="3" opacity="1"/>
+      <path d="M-20 520 C70 540 140 560 180 600" stroke="url(#chromeB)" stroke-width="2" opacity=".85"/>
+      <path d="M40 400 C100 470 140 520 200 560" stroke="url(#chromeB)" stroke-width="1.5" opacity=".7"/>
+    </g>
+    <!-- Cluster metà-destra: membrana + filamenti dal bordo destro -->
+    <g class="fx-drift-a" fill="none" stroke-linecap="round">
+      <path d="M1480 380 L1480 640 C1410 620 1310 570 1290 490 C1275 420 1350 370 1480 380 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="2"/>
+      <path d="M1460 420 C1400 430 1330 460 1290 520 C1270 560 1290 600 1340 610" stroke="url(#chromeA)" stroke-width="3" opacity="1"/>
+      <path d="M1480 520 C1410 540 1340 560 1300 600" stroke="url(#chromeA)" stroke-width="2" opacity=".85"/>
+      <path d="M1440 400 C1380 470 1340 520 1280 560" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+    </g>
+    <!-- Filamenti luminosi a metà bordo (visibili anche su mobile) -->
+    <g class="fx-far" fill="none" stroke="url(#chromeA)" stroke-width="1.5" stroke-linecap="round" opacity=".6">
       <path d="M-20 420 C80 440 140 470 170 520"/>
       <path d="M1460 460 C1380 470 1330 500 1300 550"/>
-      <path d="M-20 520 C70 540 120 580 140 640" opacity=".7"/>
+      <path d="M-20 520 C70 540 120 580 140 640" opacity=".8"/>
+      <path d="M1460 300 C1380 320 1330 350 1300 400" opacity=".8"/>
+      <path d="M-20 300 C60 320 120 350 150 400" opacity=".8"/>
     </g>
     <!-- Velo centrale: sfuma le forme verso il centro, testi sempre puliti -->
     <rect width="1440" height="900" fill="url(#veil)"/>
     <!-- Segni tecnici: croci, sparkle, micro-testi ai bordi -->
-    <g stroke="#c9c9c9" stroke-width="1.2" opacity=".55">
+    <g stroke="#d8d8d8" stroke-width="1.4" opacity=".7">
       <path d="M-8 0H8 M0-8V8" transform="translate(90,90)"/>
       <path d="M-8 0H8 M0-8V8" transform="translate(1350,90)"/>
       <path d="M-8 0H8 M0-8V8" transform="translate(70,820)"/>
       <path d="M-8 0H8 M0-8V8" transform="translate(1370,820)"/>
       <path d="M-8 0H8 M0-8V8" transform="translate(430,140)"/>
       <path d="M-8 0H8 M0-8V8" transform="translate(1000,660)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(230,440)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(1210,470)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(560,80)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(880,830)"/>
     </g>
-    <g fill="#e8e8e8">
+    <g fill="#f0f0f0">
       <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(300,180)"/>
       <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(1150,150) scale(.8)"/>
       <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(180,700)"/>
       <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(1290,720) scale(.7)"/>
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(520,120) scale(.6)"/>
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(920,780) scale(.6)"/>
     </g>
     <g font-family="'Inter',sans-serif" font-size="10" letter-spacing="3" fill="#8f8f8f">
       <text x="28" y="42">RECORDING STUDIO — LUCCA, ITALY</text>
@@ -119,7 +176,7 @@
   <h1 id="site-title">Central<br>Side</h1>
   <p class="hero-tagline">Not a normal recording studio. Rec, shooting, video, cover, art direction.</p>
   <figure class="hero-figure">
-    <img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()">
+    <div class="photo-frame"><img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
     <figcaption>Lo studio — Lucca</figcaption>
   </figure>
 </section>
@@ -134,15 +191,15 @@
   </div>
   <div class="gallery" id="photoStrip">
     <figure>
-      <div class="photo-frame"><img src="/img/slide-1.jpg" alt="Sala di registrazione" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <div class="photo-frame"><img src="/img/slide-1.jpg" alt="Sala di registrazione" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
       <figcaption>Sala di registrazione</figcaption>
     </figure>
     <figure>
-      <div class="photo-frame"><img src="/img/slide-2.jpg" alt="Microfono e cuffie" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <div class="photo-frame"><img src="/img/slide-2.jpg" alt="Microfono e cuffie" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
       <figcaption>Microfono e cuffie</figcaption>
     </figure>
     <figure>
-      <div class="photo-frame"><img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <div class="photo-frame"><img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
       <figcaption>Postazione — Central Side</figcaption>
     </figure>
   </div>
