@@ -323,6 +323,21 @@ async function viewOwner() {
   renderOwnerTab('artists', tabEl, refreshBadges);
 }
 
+// Tendine lato titolare: quali cartelle artista e quali tracce sono aperte.
+// Vivono fuori dal render così sopravvivono ai ri-render della lista
+// (dopo un'azione l'artista su cui si stava lavorando resta aperto).
+const ownerOpenArtists = new Set();
+const ownerOpenTracks = new Set();
+function toggleOwnerAcc(btn, openSet, id) {
+  const item = btn.closest('.acc-item');
+  const panel = item.querySelector(':scope > .acc-panel');
+  const isOpen = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!isOpen));
+  panel.hidden = isOpen;
+  item.classList.toggle('open', !isOpen);
+  if (isOpen) openSet.delete(id); else openSet.add(id);
+}
+
 async function renderOwnerTab(tab, el, refreshBadges) {
   try {
     if (tab === 'artists') {
@@ -331,7 +346,7 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       el.innerHTML = `
         <form id="newArtist"><label>Nuovo artista (solo il nome, il codice si genera da solo)</label>
         <div class="row"><input id="aName" placeholder="Nome artista" style="flex:1"><button class="btn" type="submit">Crea cartella</button></div></form>
-        <div id="list"></div>`;
+        <div id="list" class="acc"></div>`;
       $('#newArtist').onsubmit = async (e) => {
         e.preventDefault();
         const d = await ownerApi('/api/owner/artists', { method: 'POST', body: JSON.stringify({ name: $('#aName').value }) });
@@ -343,9 +358,13 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       for (const a of artists) {
         const { tracks } = await ownerApi(`/api/owner/artists/${a.id}/tracks`);
         tracks.sort((x, y) => byNameIT(x.title, y.title)); // brani in ordine alfabetico
-        list.insertAdjacentHTML('beforeend', `<div class="card">
-          <strong>${esc(a.name)}</strong> ${a.code_active ? '' : '<span class="badge dim">Codice revocato</span>'}
-          <span class="muted"> · ${a.track_count} tracce · ${a.open_requests} richieste aperte</span><br>
+        // Ogni cartella artista è una tendina chiusa di default: da chiusa si
+        // vedono solo nome, numero di tracce e richieste aperte, così con
+        // tanti artisti la lista resta corta. Ogni tendina è indipendente.
+        const aOpen = ownerOpenArtists.has(a.id);
+        list.insertAdjacentHTML('beforeend', `<div class="acc-item artist-acc${aOpen ? ' open' : ''}" data-artist="${a.id}">
+          <button class="acc-btn" aria-expanded="${aOpen}"><span class="track-head"><strong>${esc(a.name)}</strong> <span class="muted">· ${a.track_count} tracce · ${a.open_requests} richieste aperte</span>${a.code_active ? '' : ' <span class="badge dim">Codice revocato</span>'}</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel"${aOpen ? '' : ' hidden'}>
           Codice: <span class="code">${esc(a.code)}</span>
           <div class="row" style="margin-top:8px">
             <button class="btn ghost small" data-act="copy" data-code="${esc(a.code)}">Copia codice</button>
@@ -354,9 +373,16 @@ async function renderOwnerTab(tab, el, refreshBadges) {
             <button class="btn danger small" data-act="del" data-id="${a.id}" data-name="${esc(a.name)}">Elimina cartella</button>
           </div>
           <h3>Demo in cartella</h3>
-          ${tracks.length ? tracks.map((t) => `<div>${esc(t.title)} <span class="badge dim">${esc(t.status)}</span> <span class="badge dim">${t.source === 'drive' ? 'Drive' : 'Caricata'}</span>
+          ${tracks.length ? `<div class="acc">${tracks.map((t) => {
+            // Ogni traccia è una tendina chiusa di default, come lato artista:
+            // da chiusa si vedono solo titolo e stato.
+            const tOpen = ownerOpenTracks.has(t.id);
+            return `<div class="acc-item track-acc${tOpen ? ' open' : ''}" data-track="${t.id}">
+            <button class="acc-btn" aria-expanded="${tOpen}"><span class="track-head"><strong>${esc(t.title)}</strong> <span class="badge dim">${esc(t.status)}</span> <span class="badge dim">${t.source === 'drive' ? 'Drive' : 'Caricata'}</span></span><span class="acc-chev" aria-hidden="true">+</span></button>
+            <div class="acc-panel"${tOpen ? '' : ' hidden'}>
             ${t.source === 'drive' && t.embed_url ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe>` : t.filename ? `<audio controls preload="none" src="/api/owner/tracks/${t.id}/audio"></audio>` : ''}
-            <button class="btn ghost small" data-del-track="${t.id}">Elimina traccia</button></div>`).join('') : '<p class="muted">Nessuna demo caricata.</p>'}
+            <button class="btn ghost small" data-del-track="${t.id}">Elimina traccia</button></div>
+          </div>`; }).join('')}</div>` : '<p class="muted">Nessuna demo caricata.</p>'}
           <form class="upForm" data-id="${a.id}">
             <label>Aggiungi una demo — link Google Drive (consigliato, tracce illimitate)</label>
             <input name="title" placeholder="Titolo traccia" required>
@@ -371,21 +397,32 @@ async function renderOwnerTab(tab, el, refreshBadges) {
             <p class="muted">Su Drive: condividi la cartella con “Chiunque abbia il link può visualizzare”, poi Copia link e incollalo qui. Importa tutti i file audio della cartella (mp3, wav, flac, m4a, aac, ogg, opus). I pezzi già presenti non vengono duplicati: puoi importare la stessa cartella più volte senza problemi.</p>
             <button class="btn small" type="submit">Importa tutti i pezzi</button>
             <div class="importMsg muted"></div></form>
+          </div>
         </div>`);
       }
+      // Tendine artista e traccia: ognuna si apre/chiude da sola, senza
+      // chiudere le altre. Lo stato resta nel Set e viene ripristinato al
+      // prossimo render (vedi aOpen / tOpen nel template qui sopra).
+      list.querySelectorAll('.artist-acc > .acc-btn').forEach((btn) => {
+        btn.onclick = () => toggleOwnerAcc(btn, ownerOpenArtists, btn.closest('.artist-acc').dataset.artist);
+      });
+      list.querySelectorAll('.track-acc > .acc-btn').forEach((btn) => {
+        btn.onclick = () => toggleOwnerAcc(btn, ownerOpenTracks, btn.closest('.track-acc').dataset.track);
+      });
       list.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
         const act = b.dataset.act;
         try {
           if (act === 'copy') { await navigator.clipboard.writeText(b.dataset.code); showOk('Codice copiato.'); return; }
           if (act === 'regen') { const d = await ownerApi(`/api/owner/artists/${b.dataset.id}/regenerate`, { method: 'POST' }); showOk(`Nuovo codice: ${d.code} (il vecchio non funziona più)`); }
           if (act === 'revoke') { await ownerApi(`/api/owner/artists/${b.dataset.id}/revoke`, { method: 'POST' }); showOk('Codice revocato: l’artista non entra più.'); }
-          if (act === 'del') { if (!confirm(`Eliminare la cartella di ${b.dataset.name} con tutto il contenuto?`)) return; await ownerApi(`/api/owner/artists/${b.dataset.id}`, { method: 'DELETE' }); showOk('Cartella eliminata.'); }
+          if (act === 'del') { if (!confirm(`Eliminare la cartella di ${b.dataset.name} con tutto il contenuto?`)) return; await ownerApi(`/api/owner/artists/${b.dataset.id}`, { method: 'DELETE' }); ownerOpenArtists.delete(b.dataset.id); showOk('Cartella eliminata.'); }
           renderOwnerTab('artists', el, refreshBadges);
         } catch (e) { showErr(e.message); }
       });
       list.querySelectorAll('[data-del-track]').forEach((b) => b.onclick = async () => {
         if (!confirm('Eliminare questa traccia?')) return;
         await ownerApi(`/api/owner/tracks/${b.dataset.delTrack}`, { method: 'DELETE' });
+        ownerOpenTracks.delete(b.dataset.delTrack);
         renderOwnerTab('artists', el, refreshBadges);
       });
       list.querySelectorAll('.upForm').forEach((f) => f.onsubmit = async (e) => {
