@@ -162,41 +162,76 @@ function parseDriveFolderId(input) {
 function decodeHtmlEntities(s) {
   return String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
 }
+// Legge una vista incorporata di cartella Drive: restituisce i file audio
+// direttamente dentro la cartella e gli ID delle sottocartelle. Le
+// sottocartelle NON vengono seguite qui: lo fa fetchDriveFolderFiles, che
+// entra ricorsivamente (max profondità 3) così l'import trova i pezzi anche
+// quando ogni brano è in una sua sottocartella (es. cartella artista →
+// cartella "Titolo brano" → progetto .flp + export mp3/wav).
 function parseEmbeddedFolderView(html) {
-  const out = [];
+  const files = [];
+  const subfolders = [];
   const re = /<div class="flip-entry" id="entry-([A-Za-z0-9_-]+)"[\s\S]*?<a href="([^"]+)"[\s\S]*?<div class="flip-entry-title">([^<]+)<\/div>/g;
   let m;
   while ((m = re.exec(html))) {
     const href = m[2];
-    if (/\/drive\/folders\/|embeddedfolderview/.test(href)) continue; // sottocartella: ignorata
+    if (/\/drive\/folders\/|embeddedfolderview/.test(href)) {
+      // Sottocartella: ne serve solo l'ID, la segue fetchDriveFolderFiles.
+      const subId = parseDriveFolderId(href) || m[1];
+      if (subId && !subfolders.includes(subId)) subfolders.push(subId);
+      continue;
+    }
     const idFromHref = (href.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
     const name = decodeHtmlEntities(m[3]).trim();
     const ext = name.split('.').pop().toLowerCase();
     if (!AUDIO_EXTS.includes(ext)) continue; // solo file audio
     const title = name.replace(/\.[^.]+$/, '').trim();
     if (!title) continue;
-    out.push({ driveId: idFromHref || m[1], name, title });
+    files.push({ driveId: idFromHref || m[1], name, title });
   }
-  return out;
+  return { files, subfolders };
 }
 // Base della vista incorporata: sovrascrivibile in test con DRIVE_EMBED_BASE.
 const DRIVE_EMBED_BASE = (process.env.DRIVE_EMBED_BASE || 'https://drive.google.com').replace(/\/$/, '');
+const DRIVE_IMPORT_MAX_DEPTH = 3; // cartella artista → brano → ... (max 3 livelli sotto la radice)
 async function fetchDriveFolderFiles(folderId) {
-  const url = `${DRIVE_EMBED_BASE}/embeddedfolderview?id=${folderId}#list`;
-  let res;
-  try {
-    res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' },
-      signal: AbortSignal.timeout(20000), redirect: 'follow',
-    });
-  } catch (e) {
-    throw new Error('Non riesco a raggiungere Google Drive in questo momento. Riprova tra poco.');
+  const visitedFolders = new Set();
+  const seenFileIds = new Set();
+  const out = [];
+  async function fetchOne(id) {
+    const url = `${DRIVE_EMBED_BASE}/embeddedfolderview?id=${id}#list`;
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' },
+        signal: AbortSignal.timeout(20000), redirect: 'follow',
+      });
+    } catch (e) {
+      throw new Error('Non riesco a raggiungere Google Drive in questo momento. Riprova tra poco.');
+    }
+    if (!res.ok) throw new Error('Cartella non trovata o non accessibile. Controlla il link e che la cartella sia condivisa con “Chiunque abbia il link può visualizzare”.');
+    if (/accounts\.google\.com|ServiceLogin/.test(res.url)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
+    const html = await res.text();
+    if (/you need access|richiedi accesso|request access|need access/i.test(html)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
+    return parseEmbeddedFolderView(html);
   }
-  if (!res.ok) throw new Error('Cartella non trovata o non accessibile. Controlla il link e che la cartella sia condivisa con “Chiunque abbia il link può visualizzare”.');
-  if (/accounts\.google\.com|ServiceLogin/.test(res.url)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
-  const html = await res.text();
-  if (/you need access|richiedi accesso|request access|need access/i.test(html)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
-  return parseEmbeddedFolderView(html);
+  async function walk(id, depth) {
+    if (depth > DRIVE_IMPORT_MAX_DEPTH || visitedFolders.has(id)) return;
+    visitedFolders.add(id);
+    const { files, subfolders } = await fetchOne(id);
+    for (const f of files) {
+      if (seenFileIds.has(f.driveId)) continue; // stesso file in due cartelle: una sola volta
+      seenFileIds.add(f.driveId);
+      out.push(f);
+    }
+    if (depth >= DRIVE_IMPORT_MAX_DEPTH) return;
+    for (const sub of subfolders) {
+      try { await walk(sub, depth + 1); }
+      catch (e) { /* sottocartella non leggibile: si salta, il resto dell'import continua */ }
+    }
+  }
+  await walk(folderId, 0);
+  return out;
 }
 
 const SLOT_STARTS = [15, 17, 19, 21]; // sessioni da 2 ore, ultima 21:00-23:00
@@ -477,10 +512,13 @@ async function handleApi(req, res, pathname) {
       // --- import da cartella Drive: tutti i pezzi insieme ---
       // POST /api/owner/artists/:id/import-folder { folderUrl }
       // Elenca i file audio della cartella pubblica (vista incorporata, senza
-      // chiavi API) e li aggiunge come tracce Drive. I file già presenti
-      // (stesso drive_id per lo stesso artista) vengono saltati, così un
-      // secondo import della stessa cartella non duplica niente. Il form del
-      // singolo pezzo resta invariato e funzionante.
+      // chiavi API) e li aggiunge come tracce Drive. Entra anche nelle
+      // sottocartelle (max profondità 3): con la struttura artista → cartella
+      // brano → export audio, i pezzi dentro le sottocartelle vengono
+      // importati come gli altri. I file già presenti (stesso drive_id per
+      // lo stesso artista) vengono saltati, così un secondo import della
+      // stessa cartella non duplica niente. Il form del singolo pezzo resta
+      // invariato e funzionante.
       if (method === 'POST' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/import-folder$/)) {
         const id = pathname.split('/')[4];
         const a = await dbGet('SELECT * FROM artists WHERE id = ?', id);
