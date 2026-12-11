@@ -15,6 +15,11 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(DATA_DIR, 'uploads');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || 'central-side';
+// SITE_MODE: 'artist' = sito pubblico solo artisti, 'owner' = sito privato
+// solo titolare, 'both' = tutto insieme (default: in locale non cambia niente).
+// I due siti Render usano lo STESSO database Turso, quindi dati condivisi.
+const _mode = (process.env.SITE_MODE || '').trim().toLowerCase();
+const SITE_MODE = ['artist', 'owner', 'both'].includes(_mode) ? _mode : 'both';
 const TZ = 'Europe/Rome';
 const MAX_BODY = 30 * 1024 * 1024; // 30 MB (demo audio in base64)
 
@@ -207,6 +212,15 @@ async function handleApi(req, res, pathname) {
   try {
     // --- salute ---
     if (method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true });
+
+    // --- modalità del sito (il frontend la legge all'avvio) ---
+    if (method === 'GET' && pathname === '/api/config') return sendJson(res, 200, { mode: SITE_MODE });
+
+    // --- blocco per modalità ---
+    // Sito artisti: niente rotte titolare. Sito titolare: niente rotte artista
+    // e niente slot pubblici. In 'both' tutto resta come prima.
+    if (SITE_MODE === 'artist' && pathname.startsWith('/api/owner/')) return sendJson(res, 404, { error: 'Risorsa non trovata.' });
+    if (SITE_MODE === 'owner' && (pathname.startsWith('/api/artist/') || pathname === '/api/public/slots')) return sendJson(res, 404, { error: 'Risorsa non trovata.' });
 
     // --- occupazione ANONIMA (visibile a tutti, senza nomi) ---
     if (method === 'GET' && pathname === '/api/public/occupancy') {

@@ -5,9 +5,12 @@ Ogni artista ha la sua **cartella privata** con le sue demo, può chiedere modif
 sulle tracce e prenotare le sessioni in autonomia. Alex (titolare) vede tutto:
 artisti, codici, richieste, prenotazioni e notifiche.
 
-**Gratis, senza comprare un dominio**: si mette online sul piano free di Render
-e si ottiene un indirizzo tipo `https://central-side-studio.onrender.com`,
-da girare agli artisti.
+**Gratis, senza comprare un dominio**: si mette online sul piano free di Render.
+Ci sono **due siti** con lo stesso codice e lo stesso database (vedi
+“Due siti: artisti e titolare”): il sito **privato di Alex** su
+`https://central-side-studio.onrender.com` (solo area titolare) e il sito
+**per gli artisti** (nuovo servizio Render, indirizzo da comunicare dopo
+la creazione). Il link privato di Alex **non va girato agli artisti**.
 
 ## Cosa fa
 
@@ -81,8 +84,41 @@ Niente abbonamenti mensili, niente costi per traccia.
    Il file `render.yaml` in questa cartella contiene già queste impostazioni:
    su Render puoi anche usare **New → Blueprint** e collegare il repository.
 5. **Deploy** (parte da solo). Dopo qualche minuto il sito è online su
-   `https://central-side-studio.onrender.com` (il nome può cambiare se è già preso:
-   Render te lo dice e ne scegli un altro).
+   `https://central-side-studio.onrender.com`: questo è il **sito privato
+   di Alex** (vedi “Due siti” qui sotto). Per questo servizio imposta in
+   Environment anche `SITE_MODE=owner`.
+
+## Due siti: artisti e titolare
+
+Stesso codice, stesso repository GitHub, **stesso database Turso**:
+i due siti sono due servizi Render diversi che leggono e scrivono
+sullo stesso database, quindi **artisti, prenotazioni, richieste e
+notifiche sono condivisi e non si duplicano**. Quello che Alex crea
+sul sito titolare lo vedono gli artisti sul loro sito, e viceversa.
+
+- **Sito titolare — privato, solo Alex**: `https://central-side-studio.onrender.com/`
+  con `SITE_MODE=owner`. Mostra solo l'area titolare, si entra con la
+  password titolare (`OWNER_PASSWORD`). **Link privato: non girarlo
+  agli artisti.** Le rotte artista sono bloccate (404) su questo sito.
+- **Sito artisti — pubblico**: nuovo servizio Render con `SITE_MODE=artist`,
+  indirizzo da comunicare dopo la creazione. Mostra solo l'area artisti
+  e “Come lavoriamo”. I clienti entrano **solo con il codice** che Alex
+  fornisce loro. Le rotte titolare sono bloccate (404) su questo sito.
+
+Per creare il sito artisti (dopo il primo deploy):
+
+1. Su Render → **New → Web Service** → collega lo **stesso repository**
+   GitHub (`central-side-studio`).
+2. Name a scelta (es. `central-side-artisti`), Environment `Node`,
+   Build Command `npm install`, Start Command `node server.js`, Plan **Free**.
+3. In Environment imposta le **stesse variabili** del sito titolare:
+   `OWNER_PASSWORD` (la stessa password), `TURSO_DATABASE_URL` e
+   `TURSO_AUTH_TOKEN` (lo stesso database), più `SITE_MODE=artist`.
+4. Deploy: l'indirizzo nuovo è quello da girare agli artisti.
+
+`SITE_MODE` accetta `artist`, `owner` o `both` (default `both` se non
+impostata: in locale non cambia niente e si vedono entrambe le aree).
+Il frontend legge la modalità da `GET /api/config` all'avvio.
 
 > Nota sul piano free: dopo 15 minuti senza visite il servizio si "addormenta"
 > e la prima apertura dopo può metterci ~30-60 secondi a svegliarsi. È normale
@@ -108,6 +144,8 @@ ma non è più l'unica cosa che salva i dati.
 3. Su Render → servizio `central-side-studio` → **Environment** → aggiungi:
    - `TURSO_DATABASE_URL` = l'URL copiato
    - `TURSO_AUTH_TOKEN` = il token copiato
+   Le stesse due variabili vanno messe **anche sul secondo servizio**
+   (sito artisti), così entrambi usano lo stesso database.
 4. **Manual Deploy → Deploy latest commit** (o aspetta il deploy automatico).
    Da quel momento il sito scrive su Turso.
 
@@ -123,24 +161,24 @@ principale) non si perdono mai come file, perché restano su Drive.
 
 ## Primi passi (dopo il deploy)
 
-1. Apri il link privato del titolare (salvalo nei preferiti e **non girarlo
-   agli artisti**): `https://central-side-studio.onrender.com/?titolare`
-   e entra con la password che hai impostato in `OWNER_PASSWORD`.
-   In homepage non c'è più nessun bottone per l'area titolare: si entra
-   solo da quel link.
+1. Apri il tuo sito privato `https://central-side-studio.onrender.com/`
+   (salvalo nei preferiti e **non girarlo agli artisti**) e entra con la
+   password che hai impostato in `OWNER_PASSWORD`. Si apre direttamente
+   l'accesso titolare: su questo sito c'è solo l'area titolare.
 2. Scheda **Artisti** → scrivi il nome del primo artista (es. `Matteo`) →
    **Crea cartella**. Il sito mostra il codice, es. `CS-AB12CD`.
 3. **Copia il codice** e mandalo all'artista su WhatsApp.
 4. Nella sua cartella, **Aggiungi demo**: titolo + link Google Drive della
    traccia (vedi sopra). Se è un file piccolo, puoi anche caricarlo
    direttamente (max 25 MB).
-5. L'artista apre il link, mette il codice una volta sola e da quel momento
+5. L'artista apre il link del **sito artisti** (quello nuovo, non il tuo
+   sito privato), mette il codice una volta sola e da quel momento
    entra diretto nella sua cartella: vede la lista delle sue demo, le ascolta
    dentro al sito e scrive le note sotto ogni traccia.
 
 ## Per gli artisti: salvare il sito nella Home dell'iPhone
 
-1. Apri il link del sito in **Safari** (non dentro WhatsApp/Instagram).
+1. Apri il link del sito artisti in **Safari** (non dentro WhatsApp/Instagram).
 2. Tocca **Condividi** (il quadrato con la freccia in basso).
 3. Tocca **“Aggiungi a Home”** → **Aggiungi**.
 4. Ora c'è l'icona CENTRAL SIDE nella Home, come un'app: toccala per entrare
@@ -193,6 +231,8 @@ Password titolare in locale: impostala con la variabile d'ambiente
   Senza Turso, il file SQLite locale si azzera ai riavvii → usa **Backup**
   nell'area titolare e scarica il JSON regolarmente.
 - 750 ore/mese gratis (bastano per un servizio sempre acceso).
-- Nessun dominio personalizzato incluso: l'indirizzo è
-  `https://central-side-studio.onrender.com`. Il dominio `.it` si può
-  collegare in un secondo momento, quando vuoi, senza rifare il sito.
+- Nessun dominio personalizzato incluso: il sito titolare è
+  `https://central-side-studio.onrender.com`, il sito artisti ha un altro
+  indirizzo (da comunicare dopo la creazione del secondo servizio).
+  Il dominio `.it` si può collegare in un secondo momento, quando vuoi,
+  senza rifare il sito.

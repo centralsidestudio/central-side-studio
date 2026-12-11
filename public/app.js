@@ -29,14 +29,26 @@ function showErr(msg) { app.insertAdjacentHTML('afterbegin', `<div class="err">$
 function showOk(msg) { app.insertAdjacentHTML('afterbegin', `<div class="okmsg">${esc(msg)}</div>`); }
 
 // ---------------- HOME ----------------
+// SITE_MODE arriva dal server (/api/config): 'artist' = solo artisti,
+// 'owner' = solo titolare, 'both' = entrambe (default).
+let SITE_MODE = 'both';
 function viewHome() {
   logoutBtn.style.display = 'none';
-  app.innerHTML = `
+  const artistCard = SITE_MODE === 'owner' ? '' : `
     <div class="card">
       <h2>Area artisti</h2>
       <p class="muted">Hai registrato allo studio? Entra con il codice che ti ha dato Alex: lo metti una sola volta, poi resti loggato sul tuo telefono.</p>
       <div class="row"><button class="btn" id="goArtist">Entra con il tuo codice</button></div>
-    </div>
+    </div>`;
+  const ownerCard = SITE_MODE === 'artist' ? '' : `
+    <div class="card">
+      <h2>Area titolare</h2>
+      <p class="muted">Solo per Alex: crea le cartelle degli artisti, carica le demo, vedi richieste e prenotazioni.</p>
+      <div class="row"><button class="btn ghost" id="goOwner">Accedi come titolare</button></div>
+    </div>`;
+  app.innerHTML = `
+    ${artistCard}
+    ${ownerCard}
     <div class="card">
       <h2>Come lavoriamo</h2>
       <p class="muted">Tocca una voce per aprirla e scoprire come funziona lo studio, cosa è incluso e come si prenota.</p>
@@ -85,7 +97,10 @@ function viewHome() {
         </div>
       </div>
     </div>`;
-  $('#goArtist').onclick = viewArtistLogin;
+  const goArtist = $('#goArtist');
+  if (goArtist) goArtist.onclick = viewArtistLogin;
+  const goOwner = $('#goOwner');
+  if (goOwner) goOwner.onclick = viewOwnerLogin;
   // Fisarmonica "Come lavoriamo": una voce aperta alla volta.
   document.querySelectorAll('#howAcc .acc-btn').forEach((btn) => {
     btn.onclick = () => {
@@ -455,14 +470,18 @@ async function renderOwnerTab(tab, el, refreshBadges) {
 }
 
 // ---------------- avvio ----------------
-// L'area titolare non è più visibile in homepage: si apre solo dal link
-// privato ?titolare (o #titolare), oppure se c'è già un token titolare salvato.
-const ownerRequested = new URLSearchParams(location.search).has('titolare') || location.hash === '#titolare';
 (async () => {
-  if (ownerRequested) { viewOwnerLogin(); return; }
+  // Il server dice che sito è questo: artisti, titolare o entrambi.
+  try { const c = await api('/api/config'); if (c.mode) SITE_MODE = c.mode; } catch {}
+  if (SITE_MODE === 'owner') {
+    // Sito privato del titolare: niente area artisti.
+    if (store.ownerToken) { viewOwner(); return; }
+    viewOwnerLogin();
+    return;
+  }
   if (store.artistToken) {
     try { const d = await artistApi('/api/artist/me'); viewArtist(d.artist.name); return; } catch { store.artistToken = null; }
   }
-  if (store.ownerToken) { viewOwner(); return; }
+  if (SITE_MODE !== 'artist' && store.ownerToken) { viewOwner(); return; }
   viewHome();
 })();
