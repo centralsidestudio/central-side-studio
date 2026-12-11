@@ -86,14 +86,40 @@ Niente abbonamenti mensili, niente costi per traccia.
 
 > Nota sul piano free: dopo 15 minuti senza visite il servizio si "addormenta"
 > e la prima apertura dopo può metterci ~30-60 secondi a svegliarsi. È normale
-> ed è gratis. Inoltre il disco del piano free è **effimero**: se Render
-> riavvia il servizio o fai un nuovo deploy, i dati (artisti, prenotazioni,
-> audio caricati) si azzerano. Per questo c'è il **Backup** nell'area titolare:
-> scarica il file JSON ogni tanto e conservalo. Le tracce Drive non si perdono
-> comunque: il file resta su Google Drive e nel backup c'è solo il link, quindi
-> dopo un ripristino tornano a suonare dentro al sito. Se vuoi dati permanenti senza
-> pagare, l'alternativa è il database PostgreSQL gratuito di Render (scade dopo
-> 90 giorni) oppure un piano a pagamento con disco persistente.
+> ed è gratis.
+
+## Database permanente: i dati non si perdono più (Turso, gratis)
+
+Da dicembre 2026 il sito usa **Turso** (database libSQL ospitato, piano free)
+invece del file SQLite locale. Con Turso artisti, codici, tracce, richieste,
+prenotazioni e notifiche **sopravvivono a riavvii e redeploy** su Render:
+il disco effimero del piano free non li tocca più.
+
+**Il pulsante Backup resta comunque utile** come copia di sicurezza extra,
+ma non è più l'unica cosa che salva i dati.
+
+### Come attivarlo (una sola volta)
+
+1. Crea un account gratis su [turso.tech](https://turso.tech) (basta un'email
+   o GitHub) e crea un database, es. `central-side-studio`.
+2. Nella dashboard Turso copia due valori: **Database URL**
+   (es. `libsql://central-side-xxx.turso.io`) e **Auth Token**
+   (crealo con `turso db tokens create <nome-db>` o dal pannello).
+3. Su Render → servizio `central-side-studio` → **Environment** → aggiungi:
+   - `TURSO_DATABASE_URL` = l'URL copiato
+   - `TURSO_AUTH_TOKEN` = il token copiato
+4. **Manual Deploy → Deploy latest commit** (o aspetta il deploy automatico).
+   Da quel momento il sito scrive su Turso.
+
+**Senza queste due variabili** il sito funziona lo stesso, ma torna a usare
+il file SQLite locale (in `DATA_DIR`): in locale va bene per provare, su
+Render free i dati si perderebbero di nuovo ai riavvii. Per questo le due
+variabili vanno impostate sul servizio live.
+
+**Cosa resta effimero:** solo i piccoli file audio caricati direttamente
+sul sito (max 25 MB, percorso secondario) — quelli stanno sul disco di
+Render e si perdono ai riavvii. Le tracce su Google Drive (percorso
+principale) non si perdono mai come file, perché restano su Drive.
 
 ## Primi passi (dopo il deploy)
 
@@ -120,8 +146,9 @@ Niente abbonamenti mensili, niente costi per traccia.
 ## Struttura del progetto
 
 ```
-server.js            Server Node.js senza dipendenze (usa node:sqlite, Node >= 22)
-package.json         Solo script di avvio, nessuna libreria da installare
+server.js            Server Node.js (Node >= 22): database Turso (libSQL) se
+                     TURSO_DATABASE_URL è impostata, altrimenti SQLite locale
+package.json         Script di avvio + dipendenza @libsql/client (per Turso)
 render.yaml          Configurazione deploy Render (piano free)
 public/
   index.html         Pagina unica del sito
@@ -159,7 +186,8 @@ variabile d'ambiente `OWNER_PASSWORD`, es. `OWNER_PASSWORD=... node server.js`).
 ## Limiti del piano free (da sapere)
 
 - Il servizio si addormenta dopo 15 minuti di inattività (prima apertura lenta).
-- Disco effimero: i dati si perdono a ogni riavvio/redeploy → usa **Backup**
+- Con Turso impostato (vedi sopra) i dati NON si perdono a riavvii/redeploy.
+  Senza Turso, il file SQLite locale si azzera ai riavvii → usa **Backup**
   nell'area titolare e scarica il JSON regolarmente.
 - 750 ore/mese gratis (bastano per un servizio sempre acceso).
 - Nessun dominio personalizzato incluso: l'indirizzo è

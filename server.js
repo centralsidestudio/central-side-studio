@@ -21,8 +21,43 @@ const MAX_BODY = 30 * 1024 * 1024; // 30 MB (demo audio in base64)
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const db = new DatabaseSync(path.join(DATA_DIR, 'central.db'));
-db.exec(`
+// ---------- Database: Turso (libSQL, hosted) se TURSO_DATABASE_URL è impostata,
+// altrimenti SQLite locale (sviluppo / fallback). Con Turso i dati sopravvivono
+// a riavvii e redeploy su Render: il file SQLite locale sul piano free è effimero.
+// Env vars su Render: TURSO_DATABASE_URL (es. libsql://nome-utente.turso.io)
+// e TURSO_AUTH_TOKEN. Nessuna credenziale va mai nel repo.
+const TURSO_URL = (process.env.TURSO_DATABASE_URL || '').trim();
+const TURSO_TOKEN = (process.env.TURSO_AUTH_TOKEN || '').trim();
+let tursoClient = null;
+if (TURSO_URL) {
+  const { createClient } = await import('@libsql/client');
+  tursoClient = createClient({ url: TURSO_URL, authToken: TURSO_TOKEN || undefined });
+}
+const localDb = tursoClient ? null : new DatabaseSync(path.join(DATA_DIR, 'central.db'));
+async function dbGet(sql, ...args) {
+  if (tursoClient) { const r = await tursoClient.execute({ sql, args }); return r.rows[0]; }
+  return localDb.prepare(sql).get(...args);
+}
+async function dbAll(sql, ...args) {
+  if (tursoClient) { const r = await tursoClient.execute({ sql, args }); return r.rows; }
+  return localDb.prepare(sql).all(...args);
+}
+async function dbRun(sql, ...args) {
+  if (tursoClient) { await tursoClient.execute({ sql, args }); return; }
+  localDb.prepare(sql).run(...args);
+}
+async function dbExec(sql) {
+  if (tursoClient) { await tursoClient.executeMultiple(sql); return; }
+  localDb.exec(sql);
+}
+// Transazioni: su SQLite locale BEGIN/COMMIT reali; su Turso (HTTP) ogni
+// istruzione è già atomica, quindi la transazione è un semplice passaggio.
+async function withTxn(fn) {
+  if (tursoClient) { await fn(); return; }
+  localDb.exec('BEGIN');
+  try { await fn(); localDb.exec('COMMIT'); } catch (e) { try { localDb.exec('ROLLBACK'); } catch {} throw e; }
+}
+await dbExec(`
 CREATE TABLE IF NOT EXISTS artists (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT UNIQUE NOT NULL,
   code_active INTEGER NOT NULL DEFAULT 1, notes TEXT DEFAULT '',
@@ -56,7 +91,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 // Migrazione: tracce da Google Drive (versione definitiva).
 // Colonne aggiunte se mancano: source ('upload' | 'drive'), drive_url, drive_id, embed_url.
 for (const col of ['source TEXT', 'drive_url TEXT', 'drive_id TEXT', 'embed_url TEXT']) {
-  try { db.exec(`ALTER TABLE tracks ADD COLUMN ${col}`); } catch {}
+  try { await dbExec(`ALTER TABLE tracks ADD COLUMN ${col}`); } catch {}
 }
 
 // ---------- utilità ----------
@@ -64,15 +99,15 @@ const nowIso = () => new Date().toISOString();
 const uid = () => crypto.randomBytes(12).toString('hex');
 const token = () => crypto.randomBytes(32).toString('hex');
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function newCode() {
+async function newCode() {
   for (let i = 0; i < 20; i++) {
     const c = 'CS-' + Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
-    if (!db.prepare('SELECT 1 FROM artists WHERE code = ?').get(c)) return c;
+    if (!await dbGet('SELECT 1 FROM artists WHERE code = ?', c)) return c;
   }
   return 'CS-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 }
-function notify(type, text) {
-  db.prepare('INSERT INTO notifications (id, type, text, created_at) VALUES (?, ?, ?, ?)').run(uid(), type, text, nowIso());
+async function notify(type, text) {
+  await dbRun('INSERT INTO notifications (id, type, text, created_at) VALUES (?, ?, ?, ?)', uid(), type, text, nowIso());
 }
 function romeToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -131,19 +166,19 @@ async function readJson(req) {
   if (!raw) return {};
   try { return JSON.parse(raw); } catch { throw new Error('JSON non valido.'); }
 }
-function artistFromToken(req) {
+async function artistFromToken(req) {
   const t = req.headers['x-artist-token'];
   if (!t) return null;
-  const s = db.prepare("SELECT * FROM sessions WHERE token = ? AND kind = 'artist'").get(t);
+  const s = await dbGet("SELECT * FROM sessions WHERE token = ? AND kind = 'artist'", t);
   if (!s || s.expires_at < Date.now()) return null;
-  const a = db.prepare('SELECT id, name, code_active FROM artists WHERE id = ?').get(s.artist_id);
+  const a = await dbGet('SELECT id, name, code_active FROM artists WHERE id = ?', s.artist_id);
   if (!a || !a.code_active) return null;
   return a;
 }
-function ownerAuthed(req) {
+async function ownerAuthed(req) {
   const t = req.headers['x-owner-token'];
   if (!t) return false;
-  const s = db.prepare("SELECT * FROM sessions WHERE token = ? AND kind = 'owner'").get(t);
+  const s = await dbGet("SELECT * FROM sessions WHERE token = ? AND kind = 'owner'", t);
   return !!s && s.expires_at > Date.now();
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.ico': 'image/x-icon' };
@@ -178,14 +213,14 @@ async function handleApi(req, res, pathname) {
       const url = new URL(req.url, 'http://x');
       const from = url.searchParams.get('from') || romeToday();
       const to = url.searchParams.get('to') || from;
-      const rows = db.prepare('SELECT date, start_hour AS startHour FROM bookings WHERE date >= ? AND date <= ? ORDER BY date, start_hour').all(from, to);
+      const rows = await dbAll('SELECT date, start_hour AS startHour FROM bookings WHERE date >= ? AND date <= ? ORDER BY date, start_hour', from, to);
       return sendJson(res, 200, { occupied: rows.map((r) => ({ date: r.date, startHour: r.startHour, endHour: r.startHour + 2 })) });
     }
     if (method === 'GET' && pathname === '/api/public/slots') {
       const url = new URL(req.url, 'http://x');
       const date = url.searchParams.get('date');
       const err = date ? slotError(date, 15) : 'Serve una data.';
-      const taken = new Set(db.prepare('SELECT start_hour FROM bookings WHERE date = ?').all(date || '').map((r) => r.start_hour));
+      const taken = new Set((await dbAll('SELECT start_hour FROM bookings WHERE date = ?', date || '')).map((r) => r.start_hour));
       const slots = SLOT_STARTS.map((h) => ({ startHour: h, endHour: h + 2, taken: taken.has(h) }));
       return sendJson(res, 200, { date, closed: err === 'La domenica lo studio è chiuso.', error: err && err !== 'La domenica lo studio è chiuso.' ? err : null, slots });
     }
@@ -195,36 +230,36 @@ async function handleApi(req, res, pathname) {
       const b = await readJson(req);
       if (b.password !== OWNER_PASSWORD) return sendJson(res, 401, { error: 'Password titolare non corretta.' });
       const t = token();
-      db.prepare("INSERT INTO sessions (token, kind, expires_at, created_at) VALUES (?, 'owner', ?, ?)").run(t, Date.now() + 30 * 864e5, nowIso());
+      await dbRun("INSERT INTO sessions (token, kind, expires_at, created_at) VALUES (?, 'owner', ?, ?)", t, Date.now() + 30 * 864e5, nowIso());
       return sendJson(res, 200, { token: t });
     }
     // --- login artista con codice ---
     if (method === 'POST' && pathname === '/api/artist/login') {
       const b = await readJson(req);
       const code = String(b.code || '').trim().toUpperCase();
-      const a = db.prepare('SELECT * FROM artists WHERE code = ? AND code_active = 1').get(code);
+      const a = await dbGet('SELECT * FROM artists WHERE code = ? AND code_active = 1', code);
       if (!a) return sendJson(res, 401, { error: 'Codice non valido. Controlla il codice che ti ha dato Alex.' });
       const t = token();
-      db.prepare("INSERT INTO sessions (token, kind, artist_id, expires_at, created_at) VALUES (?, 'artist', ?, ?, ?)").run(t, a.id, Date.now() + 365 * 864e5, nowIso());
+      await dbRun("INSERT INTO sessions (token, kind, artist_id, expires_at, created_at) VALUES (?, 'artist', ?, ?, ?)", t, a.id, Date.now() + 365 * 864e5, nowIso());
       return sendJson(res, 200, { token: t, artist: { id: a.id, name: a.name } });
     }
 
     // --- rotte artista (token) ---
     if (pathname.startsWith('/api/artist/') && pathname !== '/api/artist/login') {
-      const artist = artistFromToken(req);
+      const artist = await artistFromToken(req);
       if (!artist) return sendJson(res, 401, { error: 'Sessione scaduta. Inserisci di nuovo il tuo codice.' });
       if (method === 'GET' && pathname === '/api/artist/me') return sendJson(res, 200, { artist });
       if (method === 'POST' && pathname === '/api/artist/logout') {
-        db.prepare('DELETE FROM sessions WHERE token = ?').run(req.headers['x-artist-token']);
+        await dbRun('DELETE FROM sessions WHERE token = ?', req.headers['x-artist-token']);
         return sendJson(res, 200, { ok: true });
       }
       if (method === 'GET' && pathname === '/api/artist/tracks') {
-        const rows = db.prepare("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC").all(artist.id);
+        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC", artist.id);
         return sendJson(res, 200, { tracks: rows });
       }
       if (method === 'GET' && pathname.startsWith('/api/artist/tracks/') && pathname.endsWith('/audio')) {
         const id = pathname.split('/')[4];
-        const tr = db.prepare('SELECT * FROM tracks WHERE id = ? AND artist_id = ?').get(id, artist.id);
+        const tr = await dbGet('SELECT * FROM tracks WHERE id = ? AND artist_id = ?', id, artist.id);
         if (!tr) return sendJson(res, 404, { error: 'Audio non trovato.' });
         if (tr.source === 'drive') return sendJson(res, 400, { error: 'Questa traccia si ascolta con il player Drive incorporato nel sito.' });
         if (!tr.filename) return sendJson(res, 404, { error: 'Audio non trovato.' });
@@ -235,41 +270,41 @@ async function handleApi(req, res, pathname) {
         return;
       }
       if (method === 'GET' && pathname === '/api/artist/requests') {
-        const rows = db.prepare(`SELECT cr.*, t.title AS track_title FROM change_requests cr JOIN tracks t ON t.id = cr.track_id WHERE cr.artist_id = ? ORDER BY cr.created_at DESC`).all(artist.id);
+        const rows = await dbAll(`SELECT cr.*, t.title AS track_title FROM change_requests cr JOIN tracks t ON t.id = cr.track_id WHERE cr.artist_id = ? ORDER BY cr.created_at DESC`, artist.id);
         return sendJson(res, 200, { requests: rows });
       }
       if (method === 'POST' && pathname === '/api/artist/requests') {
         const b = await readJson(req);
         const parts = ['doppia', 'voce', 'strofa', 'ritornello', 'mix', 'altro'];
         if (!parts.includes(b.part)) return sendJson(res, 400, { error: 'Scegli cosa vuoi cambiare: doppia, voce, strofa, ritornello, mix o altro.' });
-        const tr = db.prepare('SELECT * FROM tracks WHERE id = ? AND artist_id = ?').get(b.trackId, artist.id);
+        const tr = await dbGet('SELECT * FROM tracks WHERE id = ? AND artist_id = ?', b.trackId, artist.id);
         if (!tr) return sendJson(res, 404, { error: 'Traccia non trovata.' });
         const id = uid();
-        db.prepare('INSERT INTO change_requests (id, artist_id, track_id, part, note, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, artist.id, tr.id, b.part, String(b.note || '').slice(0, 1000), nowIso());
-        notify('change_request', `${artist.name} chiede una modifica su "${tr.title}": ${b.part}${b.note ? ' — ' + String(b.note).slice(0, 200) : ''}`);
+        await dbRun('INSERT INTO change_requests (id, artist_id, track_id, part, note, created_at) VALUES (?, ?, ?, ?, ?, ?)', id, artist.id, tr.id, b.part, String(b.note || '').slice(0, 1000), nowIso());
+        await notify('change_request', `${artist.name} chiede una modifica su "${tr.title}": ${b.part}${b.note ? ' — ' + String(b.note).slice(0, 200) : ''}`);
         return sendJson(res, 200, { ok: true, id });
       }
       if (method === 'GET' && pathname === '/api/artist/bookings') {
-        const rows = db.prepare('SELECT id, date, start_hour AS startHour FROM bookings WHERE artist_id = ? AND date >= ? ORDER BY date, start_hour').all(artist.id, romeToday());
+        const rows = await dbAll('SELECT id, date, start_hour AS startHour FROM bookings WHERE artist_id = ? AND date >= ? ORDER BY date, start_hour', artist.id, romeToday());
         return sendJson(res, 200, { bookings: rows.map((r) => ({ ...r, endHour: r.startHour + 2 })) });
       }
       if (method === 'POST' && pathname === '/api/artist/bookings') {
         const b = await readJson(req);
         const err = slotError(b.date, Number(b.startHour));
         if (err) return sendJson(res, 400, { error: err });
-        const exists = db.prepare('SELECT 1 FROM bookings WHERE date = ? AND start_hour = ?').get(b.date, Number(b.startHour));
+        const exists = await dbGet('SELECT 1 FROM bookings WHERE date = ? AND start_hour = ?', b.date, Number(b.startHour));
         if (exists) return sendJson(res, 409, { error: 'Quello slot è già occupato. Scegline un altro.' });
         const id = uid();
-        db.prepare('INSERT INTO bookings (id, artist_id, date, start_hour, created_at) VALUES (?, ?, ?, ?, ?)').run(id, artist.id, b.date, Number(b.startHour), nowIso());
-        notify('booking', `${artist.name} ha prenotato una sessione: ${b.date}, ${b.startHour}:00–${Number(b.startHour) + 2}:00.`);
+        await dbRun('INSERT INTO bookings (id, artist_id, date, start_hour, created_at) VALUES (?, ?, ?, ?, ?)', id, artist.id, b.date, Number(b.startHour), nowIso());
+        await notify('booking', `${artist.name} ha prenotato una sessione: ${b.date}, ${b.startHour}:00–${Number(b.startHour) + 2}:00.`);
         return sendJson(res, 200, { ok: true, id });
       }
       if (method === 'DELETE' && pathname.startsWith('/api/artist/bookings/')) {
         const id = pathname.split('/')[4];
-        const bk = db.prepare('SELECT * FROM bookings WHERE id = ? AND artist_id = ?').get(id, artist.id);
+        const bk = await dbGet('SELECT * FROM bookings WHERE id = ? AND artist_id = ?', id, artist.id);
         if (!bk) return sendJson(res, 404, { error: 'Prenotazione non trovata.' });
-        db.prepare('DELETE FROM bookings WHERE id = ?').run(id);
-        notify('booking_cancelled', `${artist.name} ha cancellato la sessione del ${bk.date}, ${bk.start_hour}:00.`);
+        await dbRun('DELETE FROM bookings WHERE id = ?', id);
+        await notify('booking_cancelled', `${artist.name} ha cancellato la sessione del ${bk.date}, ${bk.start_hour}:00.`);
         return sendJson(res, 200, { ok: true });
       }
       return sendJson(res, 404, { error: 'Risorsa non trovata.' });
@@ -277,9 +312,9 @@ async function handleApi(req, res, pathname) {
 
     // --- rotte titolare (token) ---
     if (pathname.startsWith('/api/owner/') && pathname !== '/api/owner/login') {
-      if (!ownerAuthed(req)) return sendJson(res, 401, { error: 'Accesso titolare richiesto.' });
+      if (!(await ownerAuthed(req))) return sendJson(res, 401, { error: 'Accesso titolare richiesto.' });
       if (method === 'GET' && pathname === '/api/owner/artists') {
-        const rows = db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = a.id) AS track_count, (SELECT COUNT(*) FROM change_requests cr WHERE cr.artist_id = a.id AND cr.done = 0) AS open_requests FROM artists a ORDER BY a.created_at DESC`).all();
+        const rows = await dbAll(`SELECT a.*, (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = a.id) AS track_count, (SELECT COUNT(*) FROM change_requests cr WHERE cr.artist_id = a.id AND cr.done = 0) AS open_requests FROM artists a ORDER BY a.created_at DESC`);
         return sendJson(res, 200, { artists: rows });
       }
       if (method === 'POST' && pathname === '/api/owner/artists') {
@@ -287,55 +322,55 @@ async function handleApi(req, res, pathname) {
         const name = String(b.name || '').trim();
         if (!name) return sendJson(res, 400, { error: 'Scrivi il nome dell’artista.' });
         const id = uid();
-        const code = newCode();
-        db.prepare('INSERT INTO artists (id, name, code, created_at) VALUES (?, ?, ?, ?)').run(id, name, code, nowIso());
+        const code = await newCode();
+        await dbRun('INSERT INTO artists (id, name, code, created_at) VALUES (?, ?, ?, ?)', id, name, code, nowIso());
         return sendJson(res, 200, { artist: { id, name, code, code_active: 1 } });
       }
       const mArtist = pathname.match(/^\/api\/owner\/artists\/([^/]+)(?:\/(regenerate|revoke|unrevoke))?$/);
       if (mArtist) {
         const id = mArtist[1];
-        const a = db.prepare('SELECT * FROM artists WHERE id = ?').get(id);
+        const a = await dbGet('SELECT * FROM artists WHERE id = ?', id);
         if (!a) return sendJson(res, 404, { error: 'Artista non trovato.' });
         if (method === 'PATCH' && !mArtist[2]) {
           const b = await readJson(req);
-          db.prepare('UPDATE artists SET name = COALESCE(?, name), notes = COALESCE(?, notes) WHERE id = ?').run(b.name ? String(b.name).trim() : null, b.notes !== undefined ? String(b.notes) : null, id);
+          await dbRun('UPDATE artists SET name = COALESCE(?, name), notes = COALESCE(?, notes) WHERE id = ?', b.name ? String(b.name).trim() : null, b.notes !== undefined ? String(b.notes) : null, id);
           return sendJson(res, 200, { ok: true });
         }
         if (method === 'POST' && mArtist[2] === 'regenerate') {
-          const code = newCode();
-          db.prepare('UPDATE artists SET code = ? WHERE id = ?').run(code, id);
-          db.prepare("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'").run(id);
+          const code = await newCode();
+          await dbRun('UPDATE artists SET code = ? WHERE id = ?', code, id);
+          await dbRun("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'", id);
           return sendJson(res, 200, { code });
         }
         if (method === 'POST' && mArtist[2] === 'revoke') {
-          db.prepare('UPDATE artists SET code_active = 0 WHERE id = ?').run(id);
-          db.prepare("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'").run(id);
+          await dbRun('UPDATE artists SET code_active = 0 WHERE id = ?', id);
+          await dbRun("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'", id);
           return sendJson(res, 200, { ok: true });
         }
         if (method === 'POST' && mArtist[2] === 'unrevoke') {
-          db.prepare('UPDATE artists SET code_active = 1 WHERE id = ?').run(id);
+          await dbRun('UPDATE artists SET code_active = 1 WHERE id = ?', id);
           return sendJson(res, 200, { ok: true });
         }
         if (method === 'DELETE') {
-          for (const tr of db.prepare('SELECT filename FROM tracks WHERE artist_id = ?').all(id)) {
+          for (const tr of await dbAll('SELECT filename FROM tracks WHERE artist_id = ?', id)) {
             if (tr.filename) { try { fs.unlinkSync(path.join(UPLOAD_DIR, tr.filename)); } catch {} }
           }
-          db.prepare('DELETE FROM tracks WHERE artist_id = ?').run(id);
-          db.prepare('DELETE FROM change_requests WHERE artist_id = ?').run(id);
-          db.prepare('DELETE FROM bookings WHERE artist_id = ?').run(id);
-          db.prepare("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'").run(id);
-          db.prepare('DELETE FROM artists WHERE id = ?').run(id);
+          await dbRun('DELETE FROM tracks WHERE artist_id = ?', id);
+          await dbRun('DELETE FROM change_requests WHERE artist_id = ?', id);
+          await dbRun('DELETE FROM bookings WHERE artist_id = ?', id);
+          await dbRun("DELETE FROM sessions WHERE artist_id = ? AND kind = 'artist'", id);
+          await dbRun('DELETE FROM artists WHERE id = ?', id);
           return sendJson(res, 200, { ok: true });
         }
       }
       if (method === 'GET' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/tracks$/)) {
         const id = pathname.split('/')[4];
-        const rows = db.prepare("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC").all(id);
+        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC", id);
         return sendJson(res, 200, { tracks: rows });
       }
       if (method === 'POST' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/tracks$/)) {
         const id = pathname.split('/')[4];
-        const a = db.prepare('SELECT * FROM artists WHERE id = ?').get(id);
+        const a = await dbGet('SELECT * FROM artists WHERE id = ?', id);
         if (!a) return sendJson(res, 404, { error: 'Artista non trovato.' });
         const b = await readJson(req);
         const title = String(b.title || '').trim();
@@ -363,31 +398,31 @@ async function handleApi(req, res, pathname) {
           return sendJson(res, 400, { error: 'Incolla il link Google Drive della traccia, oppure carica un file audio (max 25 MB).' });
         }
         const tid = uid();
-        db.prepare('INSERT INTO tracks (id, artist_id, title, status, filename, mime, size, source, drive_url, drive_id, embed_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(tid, id, title, 'demo', filename, mime, size, source, driveUrl, driveId, embedUrl, nowIso());
+        await dbRun('INSERT INTO tracks (id, artist_id, title, status, filename, mime, size, source, drive_url, drive_id, embed_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', tid, id, title, 'demo', filename, mime, size, source, driveUrl, driveId, embedUrl, nowIso());
         return sendJson(res, 200, { ok: true, id: tid, source, embed_url: embedUrl });
       }
       const mTrack = pathname.match(/^\/api\/owner\/tracks\/([^/]+)$/);
       if (mTrack) {
-        const tr = db.prepare('SELECT * FROM tracks WHERE id = ?').get(mTrack[1]);
+        const tr = await dbGet('SELECT * FROM tracks WHERE id = ?', mTrack[1]);
         if (!tr) return sendJson(res, 404, { error: 'Traccia non trovata.' });
         if (method === 'DELETE') {
           if (tr.filename) { try { fs.unlinkSync(path.join(UPLOAD_DIR, tr.filename)); } catch {} }
-          db.prepare('DELETE FROM tracks WHERE id = ?').run(tr.id);
-          db.prepare('DELETE FROM change_requests WHERE track_id = ?').run(tr.id);
+          await dbRun('DELETE FROM tracks WHERE id = ?', tr.id);
+          await dbRun('DELETE FROM change_requests WHERE track_id = ?', tr.id);
           return sendJson(res, 200, { ok: true });
         }
         if (method === 'PATCH') {
           const b = await readJson(req);
           const st = ['demo', 'in lavorazione', 'definitiva'].includes(b.status) ? b.status : null;
           if (b.status && !st) return sendJson(res, 400, { error: 'Stato non valido.' });
-          if (st) db.prepare('UPDATE tracks SET status = ? WHERE id = ?').run(st, tr.id);
-          if (b.title) db.prepare('UPDATE tracks SET title = ? WHERE id = ?').run(String(b.title).trim(), tr.id);
+          if (st) await dbRun('UPDATE tracks SET status = ? WHERE id = ?', st, tr.id);
+          if (b.title) await dbRun('UPDATE tracks SET title = ? WHERE id = ?', String(b.title).trim(), tr.id);
           return sendJson(res, 200, { ok: true });
         }
       }
       if (method === 'GET' && pathname.startsWith('/api/owner/tracks/') && pathname.endsWith('/audio')) {
         const id = pathname.split('/')[4];
-        const tr = db.prepare('SELECT * FROM tracks WHERE id = ?').get(id);
+        const tr = await dbGet('SELECT * FROM tracks WHERE id = ?', id);
         if (!tr) return sendJson(res, 404, { error: 'Audio non trovato.' });
         if (tr.source === 'drive') return sendJson(res, 400, { error: 'Questa traccia si ascolta con il player Drive incorporato nel sito.' });
         if (!tr.filename) return sendJson(res, 404, { error: 'Audio non trovato.' });
@@ -398,33 +433,33 @@ async function handleApi(req, res, pathname) {
         return;
       }
       if (method === 'GET' && pathname === '/api/owner/requests') {
-        const rows = db.prepare(`SELECT cr.*, t.title AS track_title, a.name AS artist_name FROM change_requests cr JOIN tracks t ON t.id = cr.track_id JOIN artists a ON a.id = cr.artist_id ORDER BY cr.done ASC, cr.created_at DESC`).all();
+        const rows = await dbAll(`SELECT cr.*, t.title AS track_title, a.name AS artist_name FROM change_requests cr JOIN tracks t ON t.id = cr.track_id JOIN artists a ON a.id = cr.artist_id ORDER BY cr.done ASC, cr.created_at DESC`);
         return sendJson(res, 200, { requests: rows });
       }
       const mReq = pathname.match(/^\/api\/owner\/requests\/([^/]+)$/);
       if (mReq && method === 'PATCH') {
         const b = await readJson(req);
-        db.prepare('UPDATE change_requests SET done = ? WHERE id = ?').run(b.done ? 1 : 0, mReq[1]);
+        await dbRun('UPDATE change_requests SET done = ? WHERE id = ?', b.done ? 1 : 0, mReq[1]);
         return sendJson(res, 200, { ok: true });
       }
       if (method === 'GET' && pathname === '/api/owner/notifications') {
-        const rows = db.prepare('SELECT * FROM notifications ORDER BY created_at DESC LIMIT 100').all();
-        const unread = db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE is_read = 0').get().c;
+        const rows = await dbAll('SELECT * FROM notifications ORDER BY created_at DESC LIMIT 100');
+        const unread = (await dbGet('SELECT COUNT(*) AS c FROM notifications WHERE is_read = 0')).c;
         return sendJson(res, 200, { notifications: rows, unread });
       }
       if (method === 'POST' && pathname === '/api/owner/notifications/read') {
-        db.prepare('UPDATE notifications SET is_read = 1').run();
+        await dbRun('UPDATE notifications SET is_read = 1');
         return sendJson(res, 200, { ok: true });
       }
       if (method === 'GET' && pathname === '/api/owner/bookings') {
         const url = new URL(req.url, 'http://x');
         const from = url.searchParams.get('from') || romeToday();
         const to = url.searchParams.get('to') || from;
-        const rows = db.prepare(`SELECT bk.id, bk.date, bk.start_hour AS startHour, a.name AS artist_name, a.id AS artist_id FROM bookings bk JOIN artists a ON a.id = bk.artist_id WHERE bk.date >= ? AND bk.date <= ? ORDER BY bk.date, bk.start_hour`).all(from, to);
+        const rows = await dbAll(`SELECT bk.id, bk.date, bk.start_hour AS startHour, a.name AS artist_name, a.id AS artist_id FROM bookings bk JOIN artists a ON a.id = bk.artist_id WHERE bk.date >= ? AND bk.date <= ? ORDER BY bk.date, bk.start_hour`, from, to);
         return sendJson(res, 200, { bookings: rows.map((r) => ({ ...r, endHour: r.startHour + 2 })) });
       }
       if (method === 'DELETE' && pathname.startsWith('/api/owner/bookings/')) {
-        db.prepare('DELETE FROM bookings WHERE id = ?').run(pathname.split('/')[4]);
+        await dbRun('DELETE FROM bookings WHERE id = ?', pathname.split('/')[4]);
         return sendJson(res, 200, { ok: true });
       }
       // --- spostamento prenotazione da titolare (solo Alex) ---
@@ -434,7 +469,7 @@ async function handleApi(req, res, pathname) {
       // l'occupazione pubblica resta anonima ("Occupato", senza nomi).
       if (method === 'PATCH' && pathname.startsWith('/api/owner/bookings/')) {
         const id = pathname.split('/')[4];
-        const bk = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+        const bk = await dbGet('SELECT * FROM bookings WHERE id = ?', id);
         if (!bk) return sendJson(res, 404, { error: 'Prenotazione non trovata.' });
         const b = await readJson(req);
         const date = String(b.date || '').trim();
@@ -443,20 +478,20 @@ async function handleApi(req, res, pathname) {
         if (err) return sendJson(res, 400, { error: err });
         // Stesso slot di partenza: niente da spostare, ma non è un errore.
         if (date === bk.date && startHour === bk.start_hour) {
-          const a = db.prepare('SELECT name FROM artists WHERE id = ?').get(bk.artist_id);
+          const a = await dbGet('SELECT name FROM artists WHERE id = ?', bk.artist_id);
           return sendJson(res, 200, { ok: true, booking: { id: bk.id, date: bk.date, startHour: bk.start_hour, endHour: bk.start_hour + 2, artist_name: a ? a.name : '' } });
         }
-        const clash = db.prepare('SELECT 1 FROM bookings WHERE date = ? AND start_hour = ? AND id != ?').get(date, startHour, id);
+        const clash = await dbGet('SELECT 1 FROM bookings WHERE date = ? AND start_hour = ? AND id != ?', date, startHour, id);
         if (clash) return sendJson(res, 409, { error: 'Quello slot è già occupato. Scegline un altro.' });
-        db.prepare('UPDATE bookings SET date = ?, start_hour = ? WHERE id = ?').run(date, startHour, id);
-        const a = db.prepare('SELECT name FROM artists WHERE id = ?').get(bk.artist_id);
-        notify('booking_moved', `${a ? a.name : 'Artista'}: prenotazione spostata dal ${bk.date}, ${bk.start_hour}:00 al ${date}, ${startHour}:00–${startHour + 2}:00.`);
+        await dbRun('UPDATE bookings SET date = ?, start_hour = ? WHERE id = ?', date, startHour, id);
+        const a = await dbGet('SELECT name FROM artists WHERE id = ?', bk.artist_id);
+        await notify('booking_moved', `${a ? a.name : 'Artista'}: prenotazione spostata dal ${bk.date}, ${bk.start_hour}:00 al ${date}, ${startHour}:00–${startHour + 2}:00.`);
         return sendJson(res, 200, { ok: true, booking: { id, date, startHour, endHour: startHour + 2, artist_name: a ? a.name : '' } });
       }
       if (method === 'GET' && pathname === '/api/owner/backup') {
         const dump = {};
         for (const t of ['artists', 'tracks', 'change_requests', 'bookings', 'notifications']) {
-          dump[t] = db.prepare(`SELECT * FROM ${t}`).all();
+          dump[t] = await dbAll(`SELECT * FROM ${t}`);
         }
         return sendJson(res, 200, { backup: dump, exported_at: nowIso() });
       }
@@ -464,17 +499,15 @@ async function handleApi(req, res, pathname) {
         const b = await readJson(req);
         const dump = b.backup;
         if (!dump || !Array.isArray(dump.artists)) return sendJson(res, 400, { error: 'Backup non valido.' });
-        db.exec('BEGIN');
-        try {
-          for (const t of ['notifications', 'bookings', 'change_requests', 'tracks', 'sessions', 'artists']) db.prepare(`DELETE FROM ${t}`).run();
+        await withTxn(async () => {
+          for (const t of ['notifications', 'bookings', 'change_requests', 'tracks', 'sessions', 'artists']) await dbRun(`DELETE FROM ${t}`);
           const cols = { artists: ['id', 'name', 'code', 'code_active', 'notes', 'created_at'], tracks: ['id', 'artist_id', 'title', 'status', 'filename', 'mime', 'size', 'source', 'drive_url', 'drive_id', 'embed_url', 'created_at'], change_requests: ['id', 'artist_id', 'track_id', 'part', 'note', 'done', 'created_at'], bookings: ['id', 'artist_id', 'date', 'start_hour', 'created_at'], notifications: ['id', 'type', 'text', 'is_read', 'created_at'] };
           for (const [t, cs] of Object.entries(cols)) {
             for (const row of dump[t] || []) {
-              db.prepare(`INSERT INTO ${t} (${cs.join(',')}) VALUES (${cs.map(() => '?').join(',')})`).run(...cs.map((c) => row[c] ?? null));
+              await dbRun(`INSERT INTO ${t} (${cs.join(',')}) VALUES (${cs.map(() => '?').join(',')})`, ...cs.map((c) => row[c] ?? null));
             }
           }
-          db.exec('COMMIT');
-        } catch (e) { db.exec('ROLLBACK'); throw e; }
+        });
         return sendJson(res, 200, { ok: true });
       }
       return sendJson(res, 404, { error: 'Risorsa non trovata.' });

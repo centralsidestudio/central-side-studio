@@ -16,4 +16,14 @@ services:
         # (Environment) dopo il primo deploy: non lasciare quella di default.
         sync: false
       - key: DATA_DIR
+        # Solo per i piccoli audio caricati direttamente (il database NON è più qui).
         value: /tmp/central-side-data
+      - key: TURSO_DATABASE_URL
+        # Database ospitato Turso (libSQL, piano free): i dati sopravvivono a
+        # riavvii e redeploy. IMPOSTALA dal pannello Render (Environment):
+        # es. libsql://central-side-xxx.turso.io — MAI nel repo.
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        # Token di accesso al database Turso. IMPOSTALO dal pannello Render
+        # (Environment) — MAI nel repo.
+        sync: false
