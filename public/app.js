@@ -1,0 +1,381 @@
+// CENTRAL SIDE Studio — frontend (nessun framework).
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+const logoutBtn = $('#logoutBtn');
+const PARTS = ['doppia', 'voce', 'strofa', 'ritornello', 'mix', 'altro'];
+const SLOT_LABEL = (h) => `${String(h).padStart(2, '0')}:00–${String(h + 2).padStart(2, '0')}:00`;
+
+const store = {
+  get artistToken() { return localStorage.getItem('cs_artist_token'); },
+  set artistToken(v) { v ? localStorage.setItem('cs_artist_token', v) : localStorage.removeItem('cs_artist_token'); },
+  get ownerToken() { return localStorage.getItem('cs_owner_token'); },
+  set ownerToken(v) { v ? localStorage.setItem('cs_owner_token', v) : localStorage.removeItem('cs_owner_token'); },
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Errore di rete.');
+  return data;
+}
+const artistApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Artist-Token': store.artistToken || '' } });
+const ownerApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Owner-Token': store.ownerToken || '' } });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (d) => { const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y}`; };
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+function showErr(msg) { app.insertAdjacentHTML('afterbegin', `<div class="err">${esc(msg)}</div>`); }
+function showOk(msg) { app.insertAdjacentHTML('afterbegin', `<div class="okmsg">${esc(msg)}</div>`); }
+
+// ---------------- HOME ----------------
+function viewHome() {
+  logoutBtn.style.display = 'none';
+  app.innerHTML = `
+    <div class="card">
+      <h2>Area artisti</h2>
+      <p class="muted">Hai registrato allo studio? Entra con il codice che ti ha dato Alex: lo metti una sola volta, poi resti loggato sul tuo telefono.</p>
+      <div class="row"><button class="btn" id="goArtist">Entra con il tuo codice</button></div>
+    </div>
+    <div class="card">
+      <h2>Area titolare</h2>
+      <p class="muted">Solo per Alex: crea le cartelle degli artisti, carica le demo, vedi richieste e prenotazioni.</p>
+      <div class="row"><button class="btn ghost" id="goOwner">Accedi come titolare</button></div>
+    </div>
+    <div class="card">
+      <h2>Come funziona</h2>
+      <p class="muted">Ogni artista ha la sua cartella privata: solo lui vede le sue demo. Può chiedere modifiche su una traccia e prenotare una sessione (lun–sab 15:00–23:00, domenica chiuso). Gli slot già occupati si vedono come “Occupato”, senza nomi.</p>
+    </div>`;
+  $('#goArtist').onclick = viewArtistLogin;
+  $('#goOwner').onclick = viewOwnerLogin;
+}
+
+// ---------------- ARTISTA ----------------
+function viewArtistLogin() {
+  app.innerHTML = `
+    <div class="card">
+      <h2>Entra con il tuo codice</h2>
+      <p class="muted">Il codice te lo ha dato Alex (es. CS-ABC123). Lo inserisci una sola volta: poi resti loggato.</p>
+      <label>Codice artista</label>
+      <input id="code" placeholder="CS-XXXXXX" autocomplete="off" autocapitalize="characters">
+      <div class="row"><button class="btn" id="loginBtn">Entra nella mia cartella</button>
+      <button class="btn ghost" id="backBtn">Indietro</button></div>
+      <div id="msg"></div>
+    </div>`;
+  $('#backBtn').onclick = viewHome;
+  $('#loginBtn').onclick = async () => {
+    try {
+      const d = await api('/api/artist/login', { method: 'POST', body: JSON.stringify({ code: $('#code').value }) });
+      store.artistToken = d.token;
+      viewArtist(d.artist.name);
+    } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+}
+
+let artistName = '';
+async function viewArtist(name) {
+  artistName = name || artistName;
+  logoutBtn.style.display = '';
+  logoutBtn.onclick = async () => { try { await artistApi('/api/artist/logout', { method: 'POST' }); } catch {} store.artistToken = null; viewHome(); };
+  app.innerHTML = `
+    <div class="card"><h2>La tua cartella — ${esc(artistName)}</h2>
+    <p class="muted">Vedi solo le tue demo e le tue prenotazioni. Nessun altro artista vede questa pagina.</p>
+    <div class="tabs">
+      <button data-tab="tracks" class="on">Le mie demo</button>
+      <button data-tab="book">Prenota</button>
+      <button data-tab="mybookings">Le mie prenotazioni</button>
+      <button data-tab="requests">Le mie richieste</button>
+    </div><div id="tab"></div></div>`;
+  const tabEl = $('#tab');
+  app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+    app.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    renderArtistTab(b.dataset.tab, tabEl);
+  });
+  renderArtistTab('tracks', tabEl);
+}
+
+async function renderArtistTab(tab, el) {
+  try {
+    if (tab === 'tracks') {
+      const { tracks } = await artistApi('/api/artist/tracks');
+      el.innerHTML = tracks.length ? '' : '<p class="muted">Ancora nessuna demo nella tua cartella. Alex le caricherà dopo le sessioni.</p>';
+      tracks.forEach((t) => {
+        // La traccia si ascolta DENTRO il sito: Drive incorporato (player Google Drive)
+        // oppure file caricato. Mai un link che apre un'altra pagina.
+        const player = t.source === 'drive' && t.embed_url
+          ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe><p class="muted">Si ascolta qui dentro, senza uscire dal sito.</p>`
+          : t.filename
+            ? `<audio controls preload="none" src="/api/artist/tracks/${t.id}/audio"></audio>`
+            : '<p class="muted">Audio non ancora caricato.</p>';
+        el.insertAdjacentHTML('beforeend', `<div class="card">
+          <strong>${esc(t.title)}</strong> <span class="badge dim">${esc(t.status)}</span>
+          ${player}
+          <form class="reqForm" data-track="${t.id}">
+            <label>Cosa vuoi cambiare?</label>
+            <select name="part">${PARTS.map((p) => `<option>${p}</option>`).join('')}</select>
+            <textarea name="note" rows="2" placeholder="Es. qui voglio cambiare la doppia, la voce più alta..."></textarea>
+            <button class="btn small" type="submit">Invia richiesta ad Alex</button>
+          </form></div>`);
+      });
+      el.querySelectorAll('.reqForm').forEach((f) => f.onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await artistApi('/api/artist/requests', { method: 'POST', body: JSON.stringify({ trackId: f.dataset.track, part: f.part.value, note: f.note.value }) });
+          showOk('Richiesta inviata ad Alex.');
+          renderArtistTab('tracks', el);
+        } catch (err) { showErr(err.message); }
+      });
+    }
+    if (tab === 'book') {
+      el.innerHTML = `
+        <label>Giorno</label><input type="date" id="bDate" value="${todayStr()}" min="${todayStr()}">
+        <div id="slots"></div><div id="bMsg"></div>`;
+      const load = async () => {
+        const date = $('#bDate').value;
+        const d = await api(`/api/public/slots?date=${date}`);
+        const box = $('#slots');
+        if (d.closed) { box.innerHTML = '<p class="muted">La domenica lo studio è chiuso.</p>'; return; }
+        box.innerHTML = d.slots.map((s) => `<button class="slot ${s.taken ? 'taken' : ''}" data-h="${s.startHour}" ${s.taken ? 'disabled' : ''}>${s.taken ? 'Occupato · ' : ''}${SLOT_LABEL(s.startHour)}</button>`).join('');
+        box.querySelectorAll('.slot:not(.taken)').forEach((b) => b.onclick = async () => {
+          try {
+            await artistApi('/api/artist/bookings', { method: 'POST', body: JSON.stringify({ date, startHour: Number(b.dataset.h) }) });
+            showOk(`Prenotato: ${fmtDate(date)}, ${SLOT_LABEL(Number(b.dataset.h))}.`);
+            load();
+          } catch (err) { $('#bMsg').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+        });
+      };
+      $('#bDate').onchange = load;
+      load();
+    }
+    if (tab === 'mybookings') {
+      const { bookings } = await artistApi('/api/artist/bookings');
+      el.innerHTML = bookings.length ? '' : '<p class="muted">Nessuna prenotazione futura.</p>';
+      bookings.forEach((b) => {
+        el.insertAdjacentHTML('beforeend', `<div class="card"><strong>${fmtDate(b.date)}</strong> · ${SLOT_LABEL(b.startHour)}
+          <div class="row"><button class="btn danger small" data-id="${b.id}">Cancella</button></div></div>`);
+      });
+      el.querySelectorAll('[data-id]').forEach((btn) => btn.onclick = async () => {
+        if (!confirm('Cancellare questa prenotazione?')) return;
+        await artistApi(`/api/artist/bookings/${btn.dataset.id}`, { method: 'DELETE' });
+        renderArtistTab('mybookings', el);
+      });
+    }
+    if (tab === 'requests') {
+      const { requests } = await artistApi('/api/artist/requests');
+      el.innerHTML = requests.length ? '' : '<p class="muted">Nessuna richiesta inviata.</p>';
+      requests.forEach((r) => {
+        el.insertAdjacentHTML('beforeend', `<div class="card"><strong>${esc(r.track_title)}</strong> — ${esc(r.part)}
+          <span class="badge ${r.done ? '' : 'dim'}">${r.done ? 'Fatta' : 'Da fare'}</span>
+          <p class="muted">${esc(r.note || '')}</p></div>`);
+      });
+    }
+  } catch (e) {
+    if (e.message.includes('Sessione scaduta')) { store.artistToken = null; viewArtistLogin(); return; }
+    el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+}
+
+// ---------------- TITOLARE ----------------
+function viewOwnerLogin() {
+  app.innerHTML = `
+    <div class="card"><h2>Accesso titolare</h2>
+    <label>Password titolare</label>
+    <input id="pw" type="password" placeholder="Password">
+    <div class="row"><button class="btn" id="loginBtn">Entra</button>
+    <button class="btn ghost" id="backBtn">Indietro</button></div>
+    <div id="msg"></div>
+    <p class="muted">La password si imposta con la variabile OWNER_PASSWORD sul server. Se non l'hai cambiata, quella iniziale è <b>central-side</b>: cambiala subito dopo il deploy.</p></div>`;
+  $('#backBtn').onclick = viewHome;
+  $('#loginBtn').onclick = async () => {
+    try {
+      const d = await api('/api/owner/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
+      store.ownerToken = d.token;
+      viewOwner();
+    } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+}
+
+async function viewOwner() {
+  logoutBtn.style.display = '';
+  logoutBtn.onclick = () => { store.ownerToken = null; viewHome(); };
+  app.innerHTML = `
+    <div class="card"><h2>Area titolare — CENTRAL SIDE</h2>
+    <div class="tabs">
+      <button data-tab="artists" class="on">Artisti</button>
+      <button data-tab="requests">Richieste <span id="reqBadge"></span></button>
+      <button data-tab="bookings">Prenotazioni</button>
+      <button data-tab="notif">Notifiche <span id="notifBadge"></span></button>
+      <button data-tab="backup">Backup</button>
+    </div><div id="tab"></div></div>`;
+  const tabEl = $('#tab');
+  const refreshBadges = async () => {
+    try {
+      const { requests } = await ownerApi('/api/owner/requests');
+      const open = requests.filter((r) => !r.done).length;
+      $('#reqBadge').textContent = open ? `(${open})` : '';
+      const { unread } = await ownerApi('/api/owner/notifications');
+      $('#notifBadge').textContent = unread ? `(${unread})` : '';
+    } catch {}
+  };
+  refreshBadges();
+  app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+    app.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    renderOwnerTab(b.dataset.tab, tabEl, refreshBadges);
+  });
+  renderOwnerTab('artists', tabEl, refreshBadges);
+}
+
+async function renderOwnerTab(tab, el, refreshBadges) {
+  try {
+    if (tab === 'artists') {
+      const { artists } = await ownerApi('/api/owner/artists');
+      el.innerHTML = `
+        <form id="newArtist"><label>Nuovo artista (solo il nome, il codice si genera da solo)</label>
+        <div class="row"><input id="aName" placeholder="Nome artista" style="flex:1"><button class="btn" type="submit">Crea cartella</button></div></form>
+        <div id="list"></div>`;
+      $('#newArtist').onsubmit = async (e) => {
+        e.preventDefault();
+        const d = await ownerApi('/api/owner/artists', { method: 'POST', body: JSON.stringify({ name: $('#aName').value }) });
+        showOk(`Cartella creata per ${d.artist.name}. Codice: ${d.artist.code}`);
+        renderOwnerTab('artists', el, refreshBadges);
+      };
+      const list = $('#list');
+      if (!artists.length) list.innerHTML = '<p class="muted">Nessun artista ancora. Crea la prima cartella qui sopra.</p>';
+      for (const a of artists) {
+        const { tracks } = await ownerApi(`/api/owner/artists/${a.id}/tracks`);
+        list.insertAdjacentHTML('beforeend', `<div class="card">
+          <strong>${esc(a.name)}</strong> ${a.code_active ? '' : '<span class="badge dim">Codice revocato</span>'}
+          <span class="muted"> · ${a.track_count} tracce · ${a.open_requests} richieste aperte</span><br>
+          Codice: <span class="code">${esc(a.code)}</span>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost small" data-act="copy" data-code="${esc(a.code)}">Copia codice</button>
+            <button class="btn ghost small" data-act="regen" data-id="${a.id}">Rigenera codice</button>
+            <button class="btn ghost small" data-act="revoke" data-id="${a.id}">${a.code_active ? 'Revoca codice' : 'Riattiva codice'}</button>
+            <button class="btn danger small" data-act="del" data-id="${a.id}" data-name="${esc(a.name)}">Elimina cartella</button>
+          </div>
+          <h3>Demo in cartella</h3>
+          ${tracks.length ? tracks.map((t) => `<div>${esc(t.title)} <span class="badge dim">${esc(t.status)}</span> <span class="badge dim">${t.source === 'drive' ? 'Drive' : 'Caricata'}</span>
+            ${t.source === 'drive' && t.embed_url ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe>` : t.filename ? `<audio controls preload="none" src="/api/owner/tracks/${t.id}/audio"></audio>` : ''}
+            <button class="btn ghost small" data-del-track="${t.id}">Elimina traccia</button></div>`).join('') : '<p class="muted">Nessuna demo caricata.</p>'}
+          <form class="upForm" data-id="${a.id}">
+            <label>Aggiungi una demo — link Google Drive (consigliato, tracce illimitate)</label>
+            <input name="title" placeholder="Titolo traccia" required>
+            <input name="driveUrl" placeholder="Incolla qui il link Google Drive della traccia" inputmode="url">
+            <p class="muted">Su Drive: carica il file, tasto destro → Condividi → “Chiunque abbia il link può visualizzare”, poi Copia link e incollalo qui. La traccia si ascolta dentro il sito, l'artista non esce mai dal sito.</p>
+            <label>oppure carica un file audio (solo file piccoli, max 25 MB)</label>
+            <input name="audio" type="file" accept="audio/*">
+            <button class="btn small" type="submit">Aggiungi demo</button></form>
+        </div>`);
+      }
+      list.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+        const act = b.dataset.act;
+        try {
+          if (act === 'copy') { await navigator.clipboard.writeText(b.dataset.code); showOk('Codice copiato.'); return; }
+          if (act === 'regen') { const d = await ownerApi(`/api/owner/artists/${b.dataset.id}/regenerate`, { method: 'POST' }); showOk(`Nuovo codice: ${d.code} (il vecchio non funziona più)`); }
+          if (act === 'revoke') { await ownerApi(`/api/owner/artists/${b.dataset.id}/revoke`, { method: 'POST' }); showOk('Codice revocato: l’artista non entra più.'); }
+          if (act === 'del') { if (!confirm(`Eliminare la cartella di ${b.dataset.name} con tutto il contenuto?`)) return; await ownerApi(`/api/owner/artists/${b.dataset.id}`, { method: 'DELETE' }); showOk('Cartella eliminata.'); }
+          renderOwnerTab('artists', el, refreshBadges);
+        } catch (e) { showErr(e.message); }
+      });
+      list.querySelectorAll('[data-del-track]').forEach((b) => b.onclick = async () => {
+        if (!confirm('Eliminare questa traccia?')) return;
+        await ownerApi(`/api/owner/tracks/${b.dataset.delTrack}`, { method: 'DELETE' });
+        renderOwnerTab('artists', el, refreshBadges);
+      });
+      list.querySelectorAll('.upForm').forEach((f) => f.onsubmit = async (e) => {
+        e.preventDefault();
+        const file = f.audio.files[0];
+        let payload = { title: f.title.value, driveUrl: f.driveUrl.value.trim() };
+        if (payload.driveUrl) {
+          // Drive è il percorso principale: niente file da caricare.
+          try {
+            await ownerApi(`/api/owner/artists/${f.dataset.id}/tracks`, { method: 'POST', body: JSON.stringify(payload) });
+            showOk('Demo aggiunta (Google Drive, si ascolta dentro il sito).');
+            renderOwnerTab('artists', el, refreshBadges);
+          } catch (err) { showErr(err.message); }
+          return;
+        }
+        if (file) {
+          const buf = await file.arrayBuffer();
+          payload.audioBase64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+          payload.audioName = file.name; payload.mime = file.type;
+        }
+        try {
+          await ownerApi(`/api/owner/artists/${f.dataset.id}/tracks`, { method: 'POST', body: JSON.stringify(payload) });
+          showOk('Demo caricata.');
+          renderOwnerTab('artists', el, refreshBadges);
+        } catch (err) { showErr(err.message); }
+      });
+    }
+    if (tab === 'requests') {
+      const { requests } = await ownerApi('/api/owner/requests');
+      el.innerHTML = requests.length ? '' : '<p class="muted">Nessuna richiesta di modifica.</p>';
+      requests.forEach((r) => {
+        el.insertAdjacentHTML('beforeend', `<div class="card"><strong>${esc(r.artist_name)}</strong> — ${esc(r.track_title)} · ${esc(r.part)}
+          <span class="badge ${r.done ? '' : 'dim'}">${r.done ? 'Fatta' : 'Da fare'}</span>
+          <p class="muted">${esc(r.note || '')} — ${new Date(r.created_at).toLocaleString('it-IT')}</p>
+          <button class="btn small" data-id="${r.id}" data-done="${r.done ? 0 : 1}">${r.done ? 'Segna da fare' : 'Segna fatta'}</button></div>`);
+      });
+      el.querySelectorAll('[data-id]').forEach((b) => b.onclick = async () => {
+        await ownerApi(`/api/owner/requests/${b.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ done: Number(b.dataset.done) }) });
+        renderOwnerTab('requests', el, refreshBadges); refreshBadges();
+      });
+    }
+    if (tab === 'bookings') {
+      const from = todayStr(), to = addDays(from, 13);
+      const { bookings } = await ownerApi(`/api/owner/bookings?from=${from}&to=${to}`);
+      el.innerHTML = `<p class="muted">Prossimi 14 giorni (con i nomi degli artisti — solo tu li vedi).</p>` + (bookings.length ? '' : '<p class="muted">Nessuna prenotazione nei prossimi 14 giorni.</p>');
+      bookings.forEach((b) => {
+        el.insertAdjacentHTML('beforeend', `<div class="card"><strong>${fmtDate(b.date)}</strong> · ${SLOT_LABEL(b.startHour)} · <strong>${esc(b.artist_name)}</strong>
+          <button class="btn danger small" data-id="${b.id}">Cancella</button></div>`);
+      });
+      el.querySelectorAll('[data-id]').forEach((btn) => btn.onclick = async () => {
+        if (!confirm('Cancellare questa prenotazione?')) return;
+        await ownerApi(`/api/owner/bookings/${btn.dataset.id}`, { method: 'DELETE' });
+        renderOwnerTab('bookings', el, refreshBadges);
+      });
+    }
+    if (tab === 'notif') {
+      const { notifications, unread } = await ownerApi('/api/owner/notifications');
+      el.innerHTML = `<p class="muted">${unread} da leggere.</p><div class="row"><button class="btn small" id="markRead">Segna tutte lette</button></div>` +
+        (notifications.length ? '' : '<p class="muted">Nessuna notifica.</p>');
+      notifications.forEach((n) => {
+        el.insertAdjacentHTML('beforeend', `<div class="card" style="${n.is_read ? 'opacity:.6' : ''}">${esc(n.text)}<br><span class="muted">${new Date(n.created_at).toLocaleString('it-IT')}</span></div>`);
+      });
+      $('#markRead').onclick = async () => { await ownerApi('/api/owner/notifications/read', { method: 'POST' }); renderOwnerTab('notif', el, refreshBadges); refreshBadges(); };
+    }
+    if (tab === 'backup') {
+      el.innerHTML = `<p class="muted">Sul piano gratuito di Render i dati si perdono se il servizio si riavvia o si fa un nuovo deploy. Scarica un backup ogni tanto e conservalo: con “Ripristina” lo rimetti dentro.</p>
+        <div class="row"><button class="btn" id="dl">Scarica backup (JSON)</button></div>
+        <label>Ripristina da un backup</label>
+        <input type="file" id="up" accept=".json">
+        <div id="bMsg"></div>`;
+      $('#dl').onclick = async () => {
+        const d = await ownerApi('/api/owner/backup');
+        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'central-side-backup.json'; a.click();
+      };
+      $('#up').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const dump = JSON.parse(await file.text());
+        if (!confirm('Ripristinare questo backup? I dati attuali saranno sostituiti.')) return;
+        await ownerApi('/api/owner/restore', { method: 'POST', body: JSON.stringify(dump) });
+        $('#bMsg').innerHTML = '<div class="okmsg">Backup ripristinato.</div>';
+      };
+    }
+  } catch (e) {
+    if (e.message.includes('Accesso titolare')) { store.ownerToken = null; viewOwnerLogin(); return; }
+    el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+}
+
+// ---------------- avvio ----------------
+(async () => {
+  if (store.artistToken) {
+    try { const d = await artistApi('/api/artist/me'); viewArtist(d.artist.name); return; } catch { store.artistToken = null; }
+  }
+  viewHome();
+})();

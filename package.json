@@ -1,0 +1,1 @@
+{"description":"CENTRAL SIDE Studio — cartelle private per artista, richieste di modifica e prenotazioni. Deploy gratuito su Render.","engines":{"node":">=22"},"license":"MIT","main":"server.js","name":"central-side-studio","scripts":{"start":"node server.js"},"type":"module","version":"1.0.0"}

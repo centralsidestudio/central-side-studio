@@ -1,0 +1,19 @@
+# Render — piano FREE, nessun dominio a pagamento.
+# Dopo il deploy l'app è online su https://central-side-studio.onrender.com
+# (il nome esatto lo scegli tu in fase di creazione del servizio).
+services:
+  - type: web
+    name: central-side-studio
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OWNER_PASSWORD
+        # Password del titolare (Alex). IMPOSTALA dal pannello Render
+        # (Environment) dopo il primo deploy: non lasciare quella di default.
+        sync: false
+      - key: DATA_DIR
+        value: /tmp/central-side-data
