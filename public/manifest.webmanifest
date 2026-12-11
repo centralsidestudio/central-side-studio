@@ -1,5 +1,5 @@
 {
-  "background_color": "#fafafa",
+  "background_color": "#050505",
   "description": "Cartella privata per artista, demo e prenotazioni dello studio CENTRAL SIDE, Lucca.",
   "display": "standalone",
   "icons": [
@@ -13,5 +13,5 @@
   "name": "CENTRAL SIDE Studio",
   "short_name": "CENTRAL SIDE",
   "start_url": "/",
-  "theme_color": "#fafafa"
+  "theme_color": "#050505"
 }

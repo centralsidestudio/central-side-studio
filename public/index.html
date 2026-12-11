@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fafafa">
+<meta name="theme-color" content="#050505">
 <meta name="description" content="CENTRAL SIDE Studio, Lucca — studio di registrazione. Cartella privata per artista, demo, richieste di modifica e prenotazioni. Piazza Curtatone 147, lun–sab 15:00–23:00.">
 <meta property="og:title" content="CENTRAL SIDE Studio — Lucca">
 <meta property="og:description" content="Not a normal recording studio. Rec, shooting, video, cover, art direction.">
@@ -11,7 +11,7 @@
 <meta property="og:image" content="/img/slide-6.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CENTRAL SIDE">
 <link rel="apple-touch-icon" href="/img/logo.jpg">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -23,6 +23,88 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<!-- Sfondo ambientale DARK EXPERIMENTAL: membrane cromate liquide che entrano
+     dai bordi, centro pulito. Livello fisso, decorativo, non intercetta click. -->
+<div class="bg-fx" aria-hidden="true">
+  <svg class="bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+    <defs>
+      <linearGradient id="chromeA" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#101010"/><stop offset=".28" stop-color="#6f6f6f"/><stop offset=".48" stop-color="#f0f0f0"/><stop offset=".66" stop-color="#8a8a8a"/><stop offset=".85" stop-color="#d8d8d8"/><stop offset="1" stop-color="#2a2a2a"/>
+      </linearGradient>
+      <linearGradient id="chromeB" x1="1" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0d0d0d"/><stop offset=".3" stop-color="#9a9a9a"/><stop offset=".52" stop-color="#ffffff"/><stop offset=".72" stop-color="#555555"/><stop offset="1" stop-color="#1c1c1c"/>
+      </linearGradient>
+      <linearGradient id="chromeSoft" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset=".5" stop-color="#8a8a8a" stop-opacity=".14"/><stop offset="1" stop-color="#ffffff" stop-opacity=".06"/>
+      </linearGradient>
+      <radialGradient id="veil" cx="50%" cy="44%" r="64%">
+        <stop offset="0" stop-color="#050505" stop-opacity="1"/><stop offset=".42" stop-color="#050505" stop-opacity=".94"/><stop offset=".62" stop-color="#050505" stop-opacity=".45"/><stop offset=".82" stop-color="#050505" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <!-- Cluster alto-sinistra: membrana + filamenti dal bordo -->
+    <g class="fx-drift-a" fill="none" stroke-linecap="round">
+      <path d="M-40 -40 L320 -40 C280 60 390 120 340 210 C300 285 185 305 120 245 C55 185 15 95 -40 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="1"/>
+      <path d="M-20 10 C120 40 220 90 260 190 C290 260 240 320 170 330" stroke="url(#chromeA)" stroke-width="2" opacity=".8"/>
+      <path d="M-20 120 C90 150 180 170 250 240 C300 290 330 340 320 400" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
+      <path d="M60 -20 C110 80 90 190 160 260 C200 300 260 310 310 280" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
+      <path d="M40 60 C140 120 200 200 210 280" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
+      <path d="M120 30 C180 110 230 180 300 220" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
+    </g>
+    <!-- Cluster alto-destra -->
+    <g class="fx-drift-a" fill="none" stroke-linecap="round">
+      <path d="M1480 -40 L1150 -40 C1195 70 1095 130 1145 220 C1185 290 1300 305 1360 245 C1420 185 1465 95 1480 60 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="1"/>
+      <path d="M1460 20 C1340 60 1260 120 1220 210 C1190 280 1240 330 1310 340" stroke="url(#chromeB)" stroke-width="2" opacity=".8"/>
+      <path d="M1480 130 C1380 160 1300 190 1240 260" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
+      <path d="M1380 -20 C1340 90 1360 190 1290 260 C1250 300 1190 310 1140 280" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
+      <path d="M1330 60 C1270 130 1240 200 1250 280" stroke="url(#chromeB)" stroke-width="1" opacity=".45"/>
+    </g>
+    <!-- Cluster basso-sinistra -->
+    <g class="fx-drift-b" fill="none" stroke-linecap="round">
+      <path d="M-40 940 L-40 640 C60 680 150 760 130 830 C112 895 40 950 -40 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="1"/>
+      <path d="M-20 880 C100 840 200 800 250 720 C280 660 240 610 170 610" stroke="url(#chromeB)" stroke-width="2" opacity=".8"/>
+      <path d="M-20 760 C90 740 180 720 240 660" stroke="url(#chromeB)" stroke-width="1.5" opacity=".6"/>
+      <path d="M60 940 C90 850 130 780 200 740" stroke="url(#chromeB)" stroke-width="1" opacity=".45"/>
+    </g>
+    <!-- Cluster basso-destra -->
+    <g class="fx-drift-b" fill="none" stroke-linecap="round">
+      <path d="M1480 940 L1480 660 C1380 700 1300 780 1330 850 C1350 912 1420 950 1480 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="1"/>
+      <path d="M1460 880 C1340 840 1260 790 1220 710" stroke="url(#chromeA)" stroke-width="2" opacity=".8"/>
+      <path d="M1480 760 C1380 740 1300 700 1250 640 C1230 610 1240 570 1280 550" stroke="url(#chromeA)" stroke-width="1.5" opacity=".6"/>
+      <path d="M1380 940 C1350 850 1310 780 1240 740" stroke="url(#chromeA)" stroke-width="1" opacity=".45"/>
+    </g>
+    <!-- Filamenti sottili a metà bordo (nascosti su mobile) -->
+    <g class="fx-far" fill="none" stroke="url(#chromeA)" stroke-width="1" stroke-linecap="round" opacity=".35">
+      <path d="M-20 420 C80 440 140 470 170 520"/>
+      <path d="M1460 460 C1380 470 1330 500 1300 550"/>
+      <path d="M-20 520 C70 540 120 580 140 640" opacity=".7"/>
+    </g>
+    <!-- Velo centrale: sfuma le forme verso il centro, testi sempre puliti -->
+    <rect width="1440" height="900" fill="url(#veil)"/>
+    <!-- Segni tecnici: croci, sparkle, micro-testi ai bordi -->
+    <g stroke="#c9c9c9" stroke-width="1.2" opacity=".55">
+      <path d="M-8 0H8 M0-8V8" transform="translate(90,90)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(1350,90)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(70,820)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(1370,820)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(430,140)"/>
+      <path d="M-8 0H8 M0-8V8" transform="translate(1000,660)"/>
+    </g>
+    <g fill="#e8e8e8">
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(300,180)"/>
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(1150,150) scale(.8)"/>
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(180,700)"/>
+      <path class="fx-twinkle" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z" transform="translate(1290,720) scale(.7)"/>
+    </g>
+    <g font-family="'Inter',sans-serif" font-size="10" letter-spacing="3" fill="#8f8f8f">
+      <text x="28" y="42">RECORDING STUDIO — LUCCA, ITALY</text>
+      <text x="1412" y="42" text-anchor="end">STUDIO / GALLERY / CONTATTI</text>
+      <text x="28" y="862">P.ZZA CURTATONE 147 — LUCCA</text>
+      <text x="28" y="880">OPEN 15:00 — 23:00</text>
+      <text x="1412" y="872" text-anchor="end">@CENTRALSIDE_STUDIO</text>
+    </g>
+  </svg>
+  <div class="bg-grain"></div>
+</div>
 <header class="topbar">
   <img src="/img/logo.jpg" alt="CENTRAL SIDE" class="logo" onerror="this.style.display='none'">
   <div class="brand">

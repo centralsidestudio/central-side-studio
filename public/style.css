@@ -1,18 +1,21 @@
-/* CENTRAL SIDE Studio — tema chiaro editoriale.
-   Palette: solo bianco, nero e grigi. Niente gradienti colorati, niente neon,
-   niente ombre pesanti. Font: Space Grotesk (titoli) + Inter (corpo). */
+/* CENTRAL SIDE Studio — DARK EXPERIMENTAL STREETWEAR.
+   Base nero profondo #050505, riflessi argento, solo bianco/nero/grigi.
+   I gradienti esistono SOLO in argento su nero per l'effetto cromo del
+   background (niente colori). Font invariati: Space Grotesk + Inter.
+   Layout, dimensioni, spaziature e testi invariati rispetto al restyling
+   chiaro: qui cambiano solo i colori necessari alla leggibilità sullo scuro. */
 :root {
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --ink: #111111;
-  --ink-soft: #2b2b2b;
-  --muted: #6f6f6f;
-  --line: #e4e4e4;
-  --line-strong: #111111;
-  --field: #ffffff;
-  --field-line: #cfcfcf;
-  --chip: #f0f0f0;
-  --danger: #111111;
+  --bg: #050505;
+  --surface: #0b0b0b;
+  --ink: #f2f2f2;
+  --ink-soft: #d6d6d6;
+  --muted: #9a9a9a;
+  --line: #232323;
+  --line-strong: #f2f2f2;
+  --field: #0b0b0b;
+  --field-line: #3d3d3d;
+  --chip: #171717;
+  --danger: #f2f2f2;
   --radius: 2px;
   --font-display: "Space Grotesk", "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -30,7 +33,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--ink); text-underline-offset: 3px; }
-a:hover { color: #000; }
+a:hover { color: #fff; }
 img { max-width: 100%; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -42,7 +45,7 @@ img { max-width: 100%; }
   padding: 16px 24px;
   border-bottom: 1px solid var(--line);
   position: sticky; top: 0;
-  background: rgba(250, 250, 250, .96);
+  background: rgba(5, 5, 5, .9);
   z-index: 10;
 }
 .logo { width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius); display: block; }
@@ -136,11 +139,11 @@ img { max-width: 100%; }
 .photos img { width: 100%; height: 190px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); cursor: zoom-in; }
 
 /* Lightbox: foto a schermo intero (click sulla miniatura). */
-.lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(17, 17, 17, .96); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(5, 5, 5, .96); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lightbox[hidden] { display: none; }
 .lightbox img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: var(--radius); cursor: zoom-out; }
 .lightbox-close { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #777; background: transparent; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; transition: background 200ms ease, color 200ms ease; }
-.lightbox-close:hover { background: #fff; color: #111; }
+.lightbox-close:hover { background: #fff; color: #050505; }
 
 /* ---------- Card, testi, form ---------- */
 #app { padding-top: 72px; }
@@ -149,16 +152,16 @@ img { max-width: 100%; }
 .card h3 { margin: 24px 0 8px; font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .muted { color: var(--muted); font-size: 14px; }
 .btn {
-  background: var(--ink); color: #fff; border: 1px solid var(--ink);
+  background: var(--ink); color: #050505; border: 1px solid var(--ink);
   border-radius: var(--radius); padding: 12px 20px;
   font-family: var(--font-body); font-size: 15px; font-weight: 600; letter-spacing: .01em;
   cursor: pointer; transition: background 200ms ease, color 200ms ease, border-color 200ms ease;
 }
-.btn:hover { background: #000; border-color: #000; }
+.btn:hover { background: #fff; border-color: #fff; }
 .btn.ghost { background: transparent; color: var(--ink); }
-.btn.ghost:hover { background: var(--ink); color: #fff; }
+.btn.ghost:hover { background: var(--ink); color: #050505; }
 .btn.danger { background: transparent; color: var(--ink); border-color: var(--ink); }
-.btn.danger:hover { background: var(--ink); color: #fff; }
+.btn.danger:hover { background: var(--ink); color: #050505; }
 .btn.small { padding: 8px 14px; font-size: 13px; border-radius: var(--radius); }
 .btn:disabled { opacity: .45; cursor: default; }
 input, select, textarea {
@@ -181,7 +184,7 @@ label { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform
 .tabs button.on { background: transparent; color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .badge { display: inline-block; background: var(--ink); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 .badge.dim { background: var(--chip); color: var(--muted); }
-.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 19px; letter-spacing: 2px; background: var(--bg); border: 1px dashed #999; border-radius: var(--radius); padding: 8px 12px; display: inline-block; }
+.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 19px; letter-spacing: 2px; background: var(--bg); border: 1px dashed #5a5a5a; border-radius: var(--radius); padding: 8px 12px; display: inline-block; }
 .err { background: var(--surface); border: 1px solid var(--ink); border-left: 4px solid var(--ink); color: var(--ink); padding: 12px 14px; border-radius: var(--radius); margin: 12px 0; font-size: 14px; }
 .okmsg { background: var(--chip); border: 1px solid var(--ink); color: var(--ink); padding: 12px 14px; border-radius: var(--radius); margin: 12px 0; font-size: 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -195,7 +198,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 8px 4px; text-align: lef
 }
 .slot:hover:not(.taken) { border-color: var(--ink); }
 .slot.taken { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
-.slot.sel { background: var(--ink); color: #fff; }
+.slot.sel { background: var(--ink); color: #050505; }
 
 /* ---------- Accordion ---------- */
 .acc { margin-top: 8px; }
@@ -210,7 +213,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 8px 4px; text-align: lef
   text-align: left; cursor: pointer;
   transition: color 200ms ease;
 }
-.acc-btn:hover { color: #000; }
+.acc-btn:hover { color: #fff; }
 .acc-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .acc-chev { color: var(--ink); font-size: 22px; font-weight: 400; line-height: 1; flex-shrink: 0; transition: transform 200ms ease; }
 .acc-item.open .acc-chev { transform: rotate(45deg); }
@@ -259,4 +262,50 @@ audio { width: 100%; margin-top: 6px; }
   .btn { padding: 12px 18px; }
   .tabs button { padding: 10px 10px; font-size: 14px; }
   .slot { padding: 10px 12px; }
+}
+
+/* ---------- Background ambientale DARK EXPERIMENTAL ---------- */
+/* Livello fisso dietro a tutto: membrane cromate dai bordi, centro pulito.
+   Non intercetta click, non copre il contenuto (il contenuto sta sopra). */
+.bg-fx {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none; overflow: hidden;
+  background: #050505;
+}
+.bg-svg { display: block; width: 100%; height: 100%; }
+/* Velo centrale in CSS (in aggiunta al velo radiale della SVG): sfuma le
+   forme verso il centro, così dietro a titoli e testi c'è solo nero pulito. */
+.bg-fx::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 62% 58% at 50% 44%, rgba(5, 5, 5, .96) 0%, rgba(5, 5, 5, .88) 45%, rgba(5, 5, 5, 0) 78%);
+}
+/* Grana sottilissima (SVG feTurbulence, niente immagini esterne). */
+.bg-grain {
+  position: absolute; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: .05;
+  mix-blend-mode: overlay;
+}
+/* Il contenuto sta sopra il background (la topbar è già sticky con z-index 10). */
+.hero, #app, .section, .foot { position: relative; z-index: 1; }
+
+/* Animazioni ambientali: drift organico lentissimo, pochi px, durate 60-120s. */
+.fx-drift-a { animation: fx-drift-a 96s ease-in-out infinite alternate; transform-origin: 20% 20%; }
+.fx-drift-b { animation: fx-drift-b 120s ease-in-out infinite alternate; transform-origin: 80% 80%; }
+.fx-twinkle { animation: fx-twinkle 9s ease-in-out infinite alternate; }
+@keyframes fx-drift-a { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(14px, 10px) rotate(.6deg); } }
+@keyframes fx-drift-b { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-12px, -8px) rotate(-.5deg); } }
+@keyframes fx-twinkle { from { opacity: .25; } to { opacity: .85; } }
+
+/* Mobile: meno forme, niente animazioni, niente overflow. */
+@media (max-width: 768px) {
+  .fx-far { display: none; }
+  .bg-svg { opacity: .7; }
+  .fx-drift-a, .fx-drift-b, .fx-twinkle { animation: none; }
+}
+/* Riduzione movimento: animazioni ambientali disattivate. */
+@media (prefers-reduced-motion: reduce) {
+  .fx-drift-a, .fx-drift-b, .fx-twinkle { animation: none; }
+  html { scroll-behavior: auto; }
 }
