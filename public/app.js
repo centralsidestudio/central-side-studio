@@ -329,12 +329,38 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       el.innerHTML = `<p class="muted">Prossimi 14 giorni (con i nomi degli artisti — solo tu li vedi).</p>` + (bookings.length ? '' : '<p class="muted">Nessuna prenotazione nei prossimi 14 giorni.</p>');
       bookings.forEach((b) => {
         el.insertAdjacentHTML('beforeend', `<div class="card"><strong>${fmtDate(b.date)}</strong> · ${SLOT_LABEL(b.startHour)} · <strong>${esc(b.artist_name)}</strong>
-          <button class="btn danger small" data-id="${b.id}">Cancella</button></div>`);
+          <div class="row"><button class="btn small" data-move="${b.id}">Sposta</button>
+          <button class="btn danger small" data-id="${b.id}">Cancella</button></div>
+          <div class="moveForm" data-moveform="${b.id}" style="display:none; margin-top:8px">
+            <label>Nuovo giorno</label><input type="date" value="${b.date}" min="${todayStr()}">
+            <label>Nuovo orario</label><select>${[15, 17, 19, 21].map((h) => `<option value="${h}" ${h === b.startHour ? 'selected' : ''}>${SLOT_LABEL(h)}</option>`).join('')}</select>
+            <div class="row"><button class="btn small" data-confirm-move="${b.id}">Conferma spostamento</button>
+            <button class="btn ghost small" data-cancel-move="${b.id}">Annulla</button></div>
+            <div class="moveMsg"></div>
+          </div></div>`);
       });
       el.querySelectorAll('[data-id]').forEach((btn) => btn.onclick = async () => {
         if (!confirm('Cancellare questa prenotazione?')) return;
         await ownerApi(`/api/owner/bookings/${btn.dataset.id}`, { method: 'DELETE' });
         renderOwnerTab('bookings', el, refreshBadges);
+      });
+      el.querySelectorAll('[data-move]').forEach((btn) => btn.onclick = () => {
+        const form = el.querySelector(`[data-moveform="${btn.dataset.move}"]`);
+        form.style.display = form.style.display === 'none' ? '' : 'none';
+      });
+      el.querySelectorAll('[data-cancel-move]').forEach((btn) => btn.onclick = () => {
+        el.querySelector(`[data-moveform="${btn.dataset.cancelMove}"]`).style.display = 'none';
+      });
+      el.querySelectorAll('[data-confirm-move]').forEach((btn) => btn.onclick = async () => {
+        const form = el.querySelector(`[data-moveform="${btn.dataset.confirmMove}"]`);
+        const date = form.querySelector('input[type="date"]').value;
+        const startHour = Number(form.querySelector('select').value);
+        const msg = form.querySelector('.moveMsg');
+        try {
+          const d = await ownerApi(`/api/owner/bookings/${btn.dataset.confirmMove}`, { method: 'PATCH', body: JSON.stringify({ date, startHour }) });
+          showOk(`Spostata: ${esc(d.booking.artist_name)} — ${fmtDate(d.booking.date)}, ${SLOT_LABEL(d.booking.startHour)}.`);
+          renderOwnerTab('bookings', el, refreshBadges);
+        } catch (e) { msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
       });
     }
     if (tab === 'notif') {
