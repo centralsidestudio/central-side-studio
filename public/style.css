@@ -139,25 +139,8 @@ img { max-width: 100%; }
   transition: transform 200ms ease, opacity 200ms ease;
 }
 .gallery img:hover { transform: scale(1.02); opacity: .94; }
-/* Overlay ragnatela cromata SOPRA le immagini (hero + galleria), come nel
-   riferimento: filamenti argento sopra la grafica, foto sempre riconoscibili.
-   mix-blend screen: il nero dell'SVG è trasparente, i filamenti bianchi si
-   accendono sopra la foto. Non intercetta click (la lightbox si apre
-   cliccando la foto sotto) e NON sta nella lightbox: lì la foto è pulita. */
-.img-fx {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: .62;
-  z-index: 2;
-  animation: fx-img-drift 90s ease-in-out infinite alternate;
-}
-.hero-figure .img-fx { opacity: .88; animation-duration: 110s; }
-.gallery figure:nth-child(1) .img-fx { opacity: .72; animation-duration: 110s; }
-.gallery figure:nth-child(2) .img-fx { opacity: .62; animation-duration: 80s; animation-direction: alternate-reverse; }
-.gallery figure:nth-child(3) .img-fx { opacity: .66; animation-duration: 95s; }
-@keyframes fx-img-drift { from { transform: translate(0, 0) scale(1.02); } to { transform: translate(8px, -6px) scale(1.06); } }
+/* Le foto sono PULITE: nessuna ragnatela sopra le immagini. La ragnatela
+   cromata è solo lo sfondo (.bg-fx), le foto stanno sopra di essa. */
 /* Vecchia griglia (compatibilità): non più usata in homepage, resta neutra. */
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .photos img { width: 100%; height: 190px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); cursor: zoom-in; }
@@ -316,13 +299,15 @@ audio { width: 100%; margin-top: 6px; }
    spazi tra una sezione e l'altra), non solo in alto e in basso. Il velo
    radiale centrale (vedi .bg-fx::after) la sfuma verso il centro, così
    dietro ai testi c'è sempre nero pulito; ai bordi e negli spazi liberi
-   resta ben visibile. Su mobile l'opacità scende (vedi sotto). */
+   resta ben visibile e FITTA, come nel riferimento: il fondale è ragnatela
+   ovunque, le foto e i testi stanno puliti sopra di essa. Su mobile
+   l'opacità scende ma la ragnatela resta visibile (vedi sotto). */
 .bg-web-tile {
   position: absolute; inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cg fill='none' stroke='%23ffffff' stroke-linecap='round'%3E%3Cpath d='M-10 60 C80 30 160 90 240 60 C300 40 340 70 370 50' stroke-width='2' opacity='.9'/%3E%3Cpath d='M-10 200 C70 170 150 220 230 190 C300 165 340 200 370 180' stroke-width='2' opacity='.8'/%3E%3Cpath d='M60 -10 C80 90 40 180 90 370' stroke-width='2' opacity='.8'/%3E%3Cpath d='M240 -10 C220 100 270 200 240 370' stroke-width='2' opacity='.8'/%3E%3Cpath d='M-10 300 C100 270 200 320 280 290 C330 275 350 300 370 285' stroke-width='1.5' opacity='.7'/%3E%3Cpath d='M180 -10 C160 90 200 180 170 370' stroke-width='1.5' opacity='.7'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='90' cy='60' r='3' opacity='.9'/%3E%3Ccircle cx='230' cy='190' r='2.5' opacity='.9'/%3E%3Ccircle cx='170' cy='290' r='2.5' opacity='.9'/%3E%3Cpath d='M0-10 L2-2 L10 0 L2 2 L0 10 L-2 2 L-10 0 L-2-2 Z' transform='translate(300,90)' opacity='.8'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 360px 360px;
   background-repeat: repeat;
-  opacity: .13;
+  opacity: .3;
   mix-blend-mode: screen;
 }
 /* Il contenuto sta sopra il background (la topbar è già sticky con z-index 10). */
@@ -336,16 +321,14 @@ audio { width: 100%; margin-top: 6px; }
 @keyframes fx-drift-b { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-12px, -8px) rotate(-.5deg); } }
 @keyframes fx-twinkle { from { opacity: .25; } to { opacity: .85; } }
 
-/* Mobile: forme ridotte ma SEMPRE visibili (non spariscono: su schermi stretti
-   le immagini sono quasi tutto lo schermo e l'overlay sopra di loro resta). */
+/* Mobile: forme ridotte ma SEMPRE visibili (non spariscono: la ragnatela di
+   sfondo resta visibile anche su schermi stretti, le foto sono pulite). */
 @media (max-width: 768px) {
   .bg-svg { opacity: .85; }
-  .img-fx { opacity: .5; animation-duration: 120s; }
-  .hero-figure .img-fx { opacity: .75; }
-  .bg-web-tile { opacity: .07; }
+  .bg-web-tile { opacity: .18; }
 }
 /* Riduzione movimento: animazioni ambientali disattivate. */
 @media (prefers-reduced-motion: reduce) {
-  .fx-drift-a, .fx-drift-b, .fx-twinkle, .img-fx { animation: none; }
+  .fx-drift-a, .fx-drift-b, .fx-twinkle { animation: none; }
   html { scroll-behavior: auto; }
 }

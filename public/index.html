@@ -23,8 +23,10 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<!-- Sfondo ambientale DARK EXPERIMENTAL: membrane cromate liquide che entrano
-     dai bordi, centro pulito. Livello fisso, decorativo, non intercetta click. -->
+<!-- Sfondo ambientale DARK EXPERIMENTAL: la ragnatela cromata E' lo sfondo —
+     densa e luminosa su tutto il fondale nero, come nel riferimento. Le foto,
+     il logo e i testi stanno puliti SOPRA di essa, mai coperti dalla ragnatela.
+     Livello fisso, decorativo, non intercetta click. -->
 <div class="bg-fx" aria-hidden="true">
   <svg class="bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
     <defs>
@@ -40,98 +42,6 @@
       <radialGradient id="veil" cx="50%" cy="44%" r="64%">
         <stop offset="0" stop-color="#050505" stop-opacity="1"/><stop offset=".34" stop-color="#050505" stop-opacity=".92"/><stop offset=".5" stop-color="#050505" stop-opacity=".3"/><stop offset=".66" stop-color="#050505" stop-opacity="0"/>
       </radialGradient>
-      <!-- Ragnatela cromata riutilizzabile SOPRA le immagini (hero + galleria):
-           stessi filamenti del riferimento, bianchi/argento su nero. Viene
-           richiamata con <use> dentro ogni .photo-frame; la lightbox resta
-           pulita perché la sua img non sta in nessun .photo-frame. -->
-      <symbol id="fx-web" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-        <g fill="none" stroke="#ffffff" stroke-linecap="round">
-          <path d="M-10 40 C80 20 140 60 200 30 C260 0 340 30 410 10" stroke-width="2.5" opacity=".95"/>
-          <path d="M-10 120 C70 90 130 140 210 110 C290 80 350 120 410 100" stroke-width="2" opacity=".85"/>
-          <path d="M-10 220 C90 190 150 240 230 210 C310 180 360 220 410 200" stroke-width="2.5" opacity=".95"/>
-          <path d="M-10 290 C100 260 180 290 260 260 C320 240 370 270 410 250" stroke-width="2" opacity=".85"/>
-          <path d="M60 -10 C80 90 40 180 90 310" stroke-width="2" opacity=".8"/>
-          <path d="M180 -10 C160 100 210 190 170 310" stroke-width="2.5" opacity=".9"/>
-          <path d="M300 -10 C320 80 280 170 330 310" stroke-width="2" opacity=".8"/>
-          <path d="M360 -10 C340 110 380 200 350 310" stroke-width="1.5" opacity=".7"/>
-          <path d="M-10 60 C120 110 240 60 410 130" stroke-width="1.5" opacity=".7"/>
-          <path d="M-10 180 C140 230 260 170 410 240" stroke-width="1.5" opacity=".7"/>
-          <path d="M120 -10 C140 80 100 180 150 310" stroke-width="1" opacity=".55"/>
-          <path d="M250 -10 C230 90 270 190 240 310" stroke-width="1" opacity=".55"/>
-          <path d="M-10 155 C80 130 170 175 250 150 C320 130 370 165 410 145" stroke-width="2" opacity=".75"/>
-          <path d="M-10 265 C90 240 180 275 260 250 C330 230 380 260 410 245" stroke-width="2" opacity=".75"/>
-          <path d="M140 -10 C120 90 160 190 130 310" stroke-width="1.5" opacity=".65"/>
-          <path d="M290 -10 C310 90 270 190 300 310" stroke-width="1.5" opacity=".65"/>
-          <path d="M-10 95 C110 130 240 90 410 150" stroke-width="1.5" opacity=".6"/>
-          <path d="M-10 205 C130 235 270 200 410 235" stroke-width="1.5" opacity=".6"/>
-        </g>
-        <g fill="#ffffff">
-          <path d="M60 -10 C80 90 40 180 90 310 L180 310 C210 190 160 100 180 -10 Z" fill-opacity=".05"/>
-          <path d="M210 110 C290 80 350 120 410 100 L410 200 C360 220 310 180 230 210 Z" fill-opacity=".04"/>
-          <path d="M250 -10 C230 90 270 190 240 310 L330 310 C310 170 350 80 330 -10 Z" fill-opacity=".05"/>
-        </g>
-        <g fill="#ffffff">
-          <circle cx="90" cy="110" r="3" opacity=".95"/>
-          <circle cx="210" cy="110" r="2.5" opacity=".9"/>
-          <circle cx="170" cy="210" r="3" opacity=".95"/>
-          <circle cx="330" cy="190" r="2.5" opacity=".9"/>
-          <circle cx="90" cy="240" r="2" opacity=".8"/>
-        </g>
-      </symbol>
-      <!-- Ragnatela FITTA solo per la foto hero (riferimento 2): copre tutta la
-           figura da bordo a bordo, celle ampie, filamenti spessi e luminosi,
-           foto sempre visibile attraverso. Stessi bianchi/argento, niente colori. -->
-      <symbol id="fx-web-dense" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-        <g fill="none" stroke="#ffffff" stroke-linecap="round">
-          <path d="M-10 20 C60 0 120 40 200 18 C280 -4 340 30 410 8" stroke-width="4" opacity="1"/>
-          <path d="M-10 70 C70 50 150 90 230 65 C300 45 360 80 410 55" stroke-width="3" opacity=".95"/>
-          <path d="M-10 130 C80 100 160 150 240 120 C320 90 370 130 410 110" stroke-width="3.5" opacity="1"/>
-          <path d="M-10 185 C70 160 140 200 220 175 C300 150 360 195 410 170" stroke-width="3" opacity=".95"/>
-          <path d="M-10 240 C90 210 170 255 250 225 C320 200 370 240 410 215" stroke-width="3.5" opacity="1"/>
-          <path d="M-10 285 C100 260 190 295 270 265 C330 245 380 275 410 255" stroke-width="3" opacity=".9"/>
-          <path d="M40 -10 C60 80 30 170 70 310" stroke-width="3" opacity=".95"/>
-          <path d="M110 -10 C90 90 130 180 100 310" stroke-width="2.5" opacity=".9"/>
-          <path d="M190 -10 C210 80 170 170 200 310" stroke-width="3.5" opacity="1"/>
-          <path d="M260 -10 C240 90 280 180 250 310" stroke-width="2.5" opacity=".9"/>
-          <path d="M330 -10 C350 80 310 170 350 310" stroke-width="3" opacity=".95"/>
-          <path d="M380 -10 C360 100 390 200 370 310" stroke-width="2" opacity=".85"/>
-          <path d="M-10 40 C120 100 240 50 410 130" stroke-width="2" opacity=".8"/>
-          <path d="M-10 200 C140 240 260 180 410 250" stroke-width="2" opacity=".8"/>
-          <path d="M60 -10 C140 90 110 200 180 310" stroke-width="1.5" opacity=".7"/>
-          <path d="M300 -10 C280 100 320 200 290 310" stroke-width="1.5" opacity=".7"/>
-          <path d="M-10 100 C120 150 260 100 410 170" stroke-width="1.5" opacity=".7"/>
-          <path d="M-10 260 C130 220 260 270 410 230" stroke-width="1.5" opacity=".7"/>
-          <path d="M150 30 C170 110 140 200 170 290" stroke-width="2" opacity=".75"/>
-          <path d="M230 20 C210 100 250 190 230 290" stroke-width="2" opacity=".75"/>
-          <path d="M20 150 C110 140 200 170 300 150" stroke-width="1.5" opacity=".7"/>
-          <path d="M80 240 C180 220 280 250 380 225" stroke-width="1.5" opacity=".7"/>
-          <path d="M-10 155 C80 130 170 175 250 150 C320 130 370 165 410 145" stroke-width="2" opacity=".8"/>
-          <path d="M-10 265 C90 240 180 275 260 250 C330 230 380 260 410 245" stroke-width="2" opacity=".8"/>
-        </g>
-        <g fill="#ffffff">
-          <path d="M40 -10 C60 80 30 170 70 310 L110 310 C130 180 90 90 110 -10 Z" fill-opacity=".09"/>
-          <path d="M190 -10 C210 80 170 170 200 310 L260 310 C280 180 240 90 260 -10 Z" fill-opacity=".07"/>
-          <path d="M-10 130 C80 100 160 150 240 120 L220 175 C140 200 70 160 -10 185 Z" fill-opacity=".11"/>
-          <path d="M240 120 C320 90 370 130 410 110 L410 170 C360 195 300 150 220 175 Z" fill-opacity=".08"/>
-          <path d="M-10 240 C90 210 170 255 250 225 L270 265 C190 295 100 260 -10 285 Z" fill-opacity=".09"/>
-          <path d="M300 -10 C320 80 280 170 330 310 L410 310 L410 8 C340 30 280 -4 300 -10 Z" fill-opacity=".07"/>
-        </g>
-        <g fill="#ffffff">
-          <circle cx="70" cy="55" r="3.5" opacity="1"/>
-          <circle cx="200" cy="18" r="3" opacity=".95"/>
-          <circle cx="240" cy="120" r="3.5" opacity="1"/>
-          <circle cx="170" cy="175" r="3" opacity=".95"/>
-          <circle cx="330" cy="190" r="3" opacity=".95"/>
-          <circle cx="110" cy="240" r="2.5" opacity=".9"/>
-          <circle cx="290" cy="260" r="3" opacity=".95"/>
-          <circle cx="350" cy="60" r="2.5" opacity=".9"/>
-          <circle cx="140" cy="90" r="2.5" opacity=".9"/>
-          <circle cx="260" cy="90" r="2" opacity=".85"/>
-          <path d="M0-12 L2.5-2.5 L12 0 L2.5 2.5 L0 12 L-2.5 2.5 L-12 0 L-2.5-2.5 Z" transform="translate(90,140)" opacity=".9"/>
-          <path d="M0-12 L2.5-2.5 L12 0 L2.5 2.5 L0 12 L-2.5 2.5 L-12 0 L-2.5-2.5 Z" transform="translate(310,120) scale(.8)" opacity=".85"/>
-          <path d="M0-12 L2.5-2.5 L12 0 L2.5 2.5 L0 12 L-2.5 2.5 L-12 0 L-2.5-2.5 Z" transform="translate(180,260) scale(.7)" opacity=".85"/>
-        </g>
-      </symbol>
     </defs>
     <!-- Cluster alto-sinistra: membrana + filamenti dal bordo -->
     <g class="fx-drift-a" fill="none" stroke-linecap="round">
@@ -218,6 +128,24 @@
       <path d="M1460 300 C1380 320 1330 350 1300 400" opacity=".8"/>
       <path d="M-20 300 C60 320 120 350 150 400" opacity=".8"/>
     </g>
+    <!-- Cluster alto-centro: membrana + filamenti dal bordo superiore -->
+    <g class="fx-drift-b" fill="none" stroke-linecap="round">
+      <path d="M520 -40 L900 -40 C880 60 800 130 720 150 C640 170 560 110 520 -40 Z" fill="url(#chromeSoft)" stroke="url(#chromeA)" stroke-width="2"/>
+      <path d="M560 -20 C600 70 640 130 700 170 C740 195 800 190 830 150" stroke="url(#chromeB)" stroke-width="3" opacity="1"/>
+      <path d="M660 -20 C640 60 660 120 700 180" stroke="url(#chromeA)" stroke-width="2.5" opacity=".85"/>
+      <path d="M780 -20 C800 70 780 140 730 190" stroke="url(#chromeA)" stroke-width="2" opacity=".8"/>
+      <path d="M860 -20 C840 80 880 140 850 200" stroke="url(#chromeB)" stroke-width="1.5" opacity=".7"/>
+      <path d="M600 40 C680 90 780 100 860 60" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+    </g>
+    <!-- Cluster basso-centro: membrana + filamenti dal bordo inferiore -->
+    <g class="fx-drift-a" fill="none" stroke-linecap="round">
+      <path d="M540 940 L900 940 C880 840 800 770 720 750 C640 730 560 790 540 940 Z" fill="url(#chromeSoft)" stroke="url(#chromeB)" stroke-width="2"/>
+      <path d="M580 940 C620 850 660 790 720 750 C760 725 820 730 850 770" stroke="url(#chromeA)" stroke-width="3" opacity="1"/>
+      <path d="M680 940 C660 860 680 800 720 760" stroke="url(#chromeB)" stroke-width="2.5" opacity=".85"/>
+      <path d="M800 940 C820 860 800 790 750 750" stroke="url(#chromeB)" stroke-width="2" opacity=".8"/>
+      <path d="M880 940 C860 850 890 790 860 740" stroke="url(#chromeA)" stroke-width="1.5" opacity=".7"/>
+      <path d="M620 880 C700 830 800 820 880 860" stroke="url(#chromeB)" stroke-width="1.5" opacity=".7"/>
+    </g>
     <!-- Velo centrale: sfuma le forme verso il centro, testi sempre puliti -->
     <rect width="1440" height="900" fill="url(#veil)"/>
     <!-- Segni tecnici: croci, sparkle, micro-testi ai bordi -->
@@ -266,7 +194,7 @@
   <h1 id="site-title">Central<br>Side</h1>
   <p class="hero-tagline">Not a normal recording studio. Rec, shooting, video, cover, art direction.</p>
   <figure class="hero-figure">
-    <div class="photo-frame"><img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web-dense"/></svg></div>
+    <div class="photo-frame"><img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()"></div>
     <figcaption>Lo studio — Lucca</figcaption>
   </figure>
 </section>
@@ -281,15 +209,15 @@
   </div>
   <div class="gallery" id="photoStrip">
     <figure>
-      <div class="photo-frame"><img src="/img/slide-1.jpg" alt="Sala di registrazione" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
+      <div class="photo-frame"><img src="/img/slide-1.jpg" alt="Sala di registrazione" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
       <figcaption>Sala di registrazione</figcaption>
     </figure>
     <figure>
-      <div class="photo-frame"><img src="/img/slide-2.jpg" alt="Microfono e cuffie" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
+      <div class="photo-frame"><img src="/img/slide-2.jpg" alt="Microfono e cuffie" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
       <figcaption>Microfono e cuffie</figcaption>
     </figure>
     <figure>
-      <div class="photo-frame"><img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><svg class="img-fx" aria-hidden="true" focusable="false"><use href="#fx-web"/></svg></div>
+      <div class="photo-frame"><img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
       <figcaption>Postazione — Central Side</figcaption>
     </figure>
   </div>
