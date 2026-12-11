@@ -43,11 +43,77 @@ function viewHome() {
       <div class="row"><button class="btn ghost" id="goOwner">Accedi come titolare</button></div>
     </div>
     <div class="card">
-      <h2>Come funziona</h2>
-      <p class="muted">Ogni artista ha la sua cartella privata: solo lui vede le sue demo. Può chiedere modifiche su una traccia e prenotare una sessione (lun–sab 15:00–23:00, domenica chiuso). Gli slot già occupati si vedono come “Occupato”, senza nomi.</p>
+      <h2>Come lavoriamo</h2>
+      <p class="muted">Tocca una voce per aprirla e scoprire come funziona lo studio, cosa è incluso e come si prenota.</p>
+      <div class="acc" id="howAcc">
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Come funziona una sessione</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p>Prenoti uno slot lun–sab 15:00–23:00 (la domenica lo studio è chiuso), arrivi in studio a Lucca, Piazza Curtatone 147, e registri la tua traccia. In studio trovi Alex: si registra e si lavora sulla traccia insieme, in modo diretto e senza complicazioni.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Cosa è incluso nel prezzo</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p><strong>50&nbsp;€ a traccia finita.</strong> La registrazione dura fino a 2 ore: il prezzo resta 50&nbsp;€ anche se la traccia si chiude prima, in mezz’ora, in un’ora o in un’ora e mezza.</p>
+            <p>È inclusa la registrazione più un mix veloce per una demo pulita, piacevole da ascoltare, ma non un mix definitivo. Il mix/master definitivo è un servizio separato, da definire, e non è incluso nel pacchetto base.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Revisioni</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p>È inclusa <strong>1 revisione entro 7 giorni</strong> dalla consegna della demo. Se ti serve un’altra revisione, costa <strong>15&nbsp;€</strong>.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Ore extra</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p>L’<strong>ora extra costa 25&nbsp;€</strong>. Se si sfora il tempo della sessione, si paga l’extra oppure si riprenota: non si resta oltre gratis.</p>
+            <p>Se arrivi in ritardo di oltre 15 minuti, quel tempo è perso e non viene recuperato.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Le tue demo e le modifiche</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p>Ogni artista ha una <strong>cartella privata</strong>, accessibile con il codice che gli dà Alex: lo inserisci una sola volta, poi resti loggato sul tuo telefono.</p>
+            <p>Ascolti le tue demo <strong>dentro al sito</strong> e, sotto ogni traccia, puoi scrivere cosa vuoi cambiare — doppia, voce, strofa, ritornello, mix o altro. Alex vede subito il tuo nome, il nome della traccia e la richiesta.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Prenotazioni e privacy</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p>Si prenota dal sito, in base agli slot liberi. Gli slot già occupati si vedono solo come <strong>“Occupato”</strong>, senza nomi: nessuno vede chi ha prenotato. Solo Alex vede i nomi degli artisti nelle prenotazioni, e può spostare o cancellare una prenotazione.</p>
+          </div>
+        </div>
+        <div class="acc-item">
+          <button class="acc-btn" aria-expanded="false"><span>Dove siamo e orari</span><span class="acc-chev" aria-hidden="true">+</span></button>
+          <div class="acc-panel" hidden>
+            <p><strong>CENTRAL SIDE Studio</strong><br>Piazza Curtatone 147, Lucca<br>Lun–Sab 15:00–23:00 · Domenica chiuso</p>
+            <p>Instagram: <a href="https://www.instagram.com/centralside_studio/" target="_blank" rel="noopener">@centralside_studio</a></p>
+          </div>
+        </div>
+      </div>
     </div>`;
   $('#goArtist').onclick = viewArtistLogin;
   $('#goOwner').onclick = viewOwnerLogin;
+  // Fisarmonica "Come lavoriamo": una voce aperta alla volta.
+  document.querySelectorAll('#howAcc .acc-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const item = btn.closest('.acc-item');
+      const panel = item.querySelector('.acc-panel');
+      const isOpen = btn.getAttribute('aria-expanded') === 'true';
+      document.querySelectorAll('#howAcc .acc-item').forEach((it) => {
+        it.querySelector('.acc-btn').setAttribute('aria-expanded', 'false');
+        it.querySelector('.acc-panel').hidden = true;
+        it.classList.remove('open');
+      });
+      if (!isOpen) {
+        btn.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+        item.classList.add('open');
+      }
+    };
+  });
 }
 
 // ---------------- ARTISTA ----------------
