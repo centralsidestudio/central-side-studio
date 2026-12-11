@@ -38,60 +38,54 @@ function viewHome() {
       <div class="row"><button class="btn" id="goArtist">Entra con il tuo codice</button></div>
     </div>
     <div class="card">
-      <h2>Area titolare</h2>
-      <p class="muted">Solo per Alex: crea le cartelle degli artisti, carica le demo, vedi richieste e prenotazioni.</p>
-      <div class="row"><button class="btn ghost" id="goOwner">Accedi come titolare</button></div>
-    </div>
-    <div class="card">
       <h2>Come lavoriamo</h2>
       <p class="muted">Tocca una voce per aprirla e scoprire come funziona lo studio, cosa è incluso e come si prenota.</p>
       <div class="acc" id="howAcc">
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Come funziona una sessione</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>La sessione si prenota dal sito, scegliendo uno slot libero tra lunedì e sabato, dalle 15:00 alle 23:00; la domenica lo studio è chiuso. La registrazione avviene in studio, in Piazza Curtatone 147 a Lucca, e riguarda una traccia alla volta. L’artista registra con il supporto dello studio, in un ambiente dedicato alla registrazione.</p>
+            <p>Prenoti dal sito uno slot libero, lun–sab dalle 15:00 alle 23:00. Domenica chiuso. Registri in studio, in Piazza Curtatone 147 a Lucca, una traccia alla volta.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Cosa è incluso nel prezzo</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>Il prezzo è di <strong>50&nbsp;€ a traccia finita</strong>, con registrazione fino a 2 ore; il prezzo resta invariato anche se la traccia si chiude prima. È incluso un mix veloce per una demo pulita, piacevole da ascoltare. Il mix definitivo è un servizio separato e non è incluso nel pacchetto base.</p>
+            <p><strong>50&nbsp;€ a traccia finita</strong>, registrazione fino a 2 ore. Se chiudi prima, il prezzo non cambia. Dentro c’è un mix veloce per una demo pulita. Il mix definitivo è a parte, non è incluso.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Revisioni</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>È inclusa <strong>1 revisione entro 7 giorni</strong> dalla consegna della demo. La revisione serve per sistemare i dettagli della traccia consegnata. Ogni revisione extra costa <strong>15&nbsp;€</strong>.</p>
+            <p>Hai <strong>1 revisione inclusa, entro 7 giorni</strong> dalla consegna della demo. Serve per sistemare i dettagli. Ogni revisione extra costa <strong>15&nbsp;€</strong>.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Ore extra</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>L’ora extra costa <strong>25&nbsp;€</strong>. Se la sessione supera il tempo prenotato, si paga l’ora extra oppure si riprenota un nuovo slot. In caso di ritardo oltre 15 minuti, il tempo perso non viene recuperato.</p>
+            <p>L’ora extra costa <strong>25&nbsp;€</strong>. Se sfori il tempo prenotato, paghi l’ora extra o riprenoti un altro slot. Se arrivi con più di 15 minuti di ritardo, quel tempo è perso: non si recupera.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Le tue demo e le modifiche</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>Ogni artista ha una <strong>cartella privata</strong>, accessibile con il codice personale fornito dallo studio. Le demo si ascoltano direttamente dentro al sito, senza uscire dalla pagina. Sotto ogni traccia è possibile scrivere cosa modificare — doppia, voce, strofa, ritornello, mix o altro — e la richiesta arriva direttamente allo studio.</p>
+            <p>Ogni artista ha una <strong>cartella privata</strong>: si entra col codice personale. Le demo si ascoltano dentro al sito. Sotto ogni traccia scrivi cosa cambiare — doppia, voce, strofa, ritornello, mix o altro — e la richiesta arriva diretta allo studio.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Prenotazioni e privacy</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p>La prenotazione avviene dal sito, in base agli slot liberi. Gli slot già occupati sono visibili solo come <strong>“Occupato”</strong>, senza nomi. I nomi degli artisti sono visibili solo allo studio, per la gestione delle prenotazioni.</p>
+            <p>Prenoti dal sito, solo sugli slot liberi. Quelli occupati si vedono solo come <strong>“Occupato”</strong>, senza nomi. I nomi li vede solo lo studio, per gestire le prenotazioni.</p>
           </div>
         </div>
         <div class="acc-item">
           <button class="acc-btn" aria-expanded="false"><span>Dove siamo e orari</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
-            <p><strong>CENTRAL SIDE Studio</strong> si trova in Piazza Curtatone 147, Lucca. Lo studio è aperto dal lunedì al sabato, dalle 15:00 alle 23:00. La domenica lo studio è chiuso.</p>
+            <p><strong>CENTRAL SIDE Studio</strong>, Piazza Curtatone 147, Lucca. Aperto lun–sab 15:00–23:00. Domenica chiuso.</p>
           </div>
         </div>
       </div>
     </div>`;
   $('#goArtist').onclick = viewArtistLogin;
-  $('#goOwner').onclick = viewOwnerLogin;
   // Fisarmonica "Come lavoriamo": una voce aperta alla volta.
   document.querySelectorAll('#howAcc .acc-btn').forEach((btn) => {
     btn.onclick = () => {
@@ -247,7 +241,7 @@ function viewOwnerLogin() {
     <div class="row"><button class="btn" id="loginBtn">Entra</button>
     <button class="btn ghost" id="backBtn">Indietro</button></div>
     <div id="msg"></div>
-    <p class="muted">La password si imposta con la variabile OWNER_PASSWORD sul server. Se non l'hai cambiata, quella iniziale è <b>central-side</b>: cambiala subito dopo il deploy.</p></div>`;
+    <p class="muted">Se hai dimenticato la password, cambiala su Render &gt; Environment &gt; OWNER_PASSWORD.</p></div>`;
   $('#backBtn').onclick = viewHome;
   $('#loginBtn').onclick = async () => {
     try {
@@ -461,9 +455,14 @@ async function renderOwnerTab(tab, el, refreshBadges) {
 }
 
 // ---------------- avvio ----------------
+// L'area titolare non è più visibile in homepage: si apre solo dal link
+// privato ?titolare (o #titolare), oppure se c'è già un token titolare salvato.
+const ownerRequested = new URLSearchParams(location.search).has('titolare') || location.hash === '#titolare';
 (async () => {
+  if (ownerRequested) { viewOwnerLogin(); return; }
   if (store.artistToken) {
     try { const d = await artistApi('/api/artist/me'); viewArtist(d.artist.name); return; } catch { store.artistToken = null; }
   }
+  if (store.ownerToken) { viewOwner(); return; }
   viewHome();
 })();

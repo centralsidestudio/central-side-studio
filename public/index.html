@@ -45,6 +45,37 @@
   <p><a href="https://www.instagram.com/centralside_studio/" target="_blank" rel="noopener">@centralside_studio</a></p>
 </footer>
 
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-label="Foto a schermo intero">
+  <button id="lightboxClose" class="lightbox-close" aria-label="Chiudi">✕</button>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
 <script src="/app.js"></script>
+<script>
+// Lightbox per le 3 foto in fondo alla pagina (#photoStrip): click = schermo intero.
+(function () {
+  var strip = document.getElementById('photoStrip');
+  var box = document.getElementById('lightbox');
+  var img = document.getElementById('lightboxImg');
+  var closeBtn = document.getElementById('lightboxClose');
+  if (!strip || !box || !img) return;
+  function open(src, alt) {
+    img.src = src; img.alt = alt || '';
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function close() {
+    box.hidden = true;
+    img.removeAttribute('src');
+    document.body.style.overflow = '';
+  }
+  strip.querySelectorAll('img').forEach(function (th) {
+    th.addEventListener('click', function () { open(th.currentSrc || th.src, th.alt); });
+  });
+  box.addEventListener('click', function (e) { if (e.target === box || e.target === img) close(); });
+  closeBtn.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
+})();
+</script>
 </body>
 </html>

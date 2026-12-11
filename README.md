@@ -76,8 +76,8 @@ Niente abbonamenti mensili, niente costi per traccia.
    - Plan: **Free**
 4. **Imposta la password del titolare**: in Environment aggiungi la variabile
    `OWNER_PASSWORD` con una password che scegli tu (es. una frase lunga).
-   Senza questa variabile la password iniziale è `central-side`: **cambiala
-   subito dopo il primo accesso**.
+   Impostala prima di girare il link del sito: senza questa variabile il
+   sito usa una password iniziale nota, da cambiare subito.
    Il file `render.yaml` in questa cartella contiene già queste impostazioni:
    su Render puoi anche usare **New → Blueprint** e collegare il repository.
 5. **Deploy** (parte da solo). Dopo qualche minuto il sito è online su
@@ -123,8 +123,11 @@ principale) non si perdono mai come file, perché restano su Drive.
 
 ## Primi passi (dopo il deploy)
 
-1. Apri il sito e vai in **“Accedi come titolare”**, entra con la password
-   che hai impostato in `OWNER_PASSWORD`.
+1. Apri il link privato del titolare (salvalo nei preferiti e **non girarlo
+   agli artisti**): `https://central-side-studio.onrender.com/?titolare`
+   e entra con la password che hai impostato in `OWNER_PASSWORD`.
+   In homepage non c'è più nessun bottone per l'area titolare: si entra
+   solo da quel link.
 2. Scheda **Artisti** → scrivi il nome del primo artista (es. `Matteo`) →
    **Crea cartella**. Il sito mostra il codice, es. `CS-AB12CD`.
 3. **Copia il codice** e mandalo all'artista su WhatsApp.
@@ -180,8 +183,8 @@ node server.js
 # poi apri http://localhost:3000
 ```
 
-Password titolare iniziale in locale: `central-side` (cambiala con la
-variabile d'ambiente `OWNER_PASSWORD`, es. `OWNER_PASSWORD=... node server.js`).
+Password titolare in locale: impostala con la variabile d'ambiente
+`OWNER_PASSWORD`, es. `OWNER_PASSWORD=... node server.js`.
 
 ## Limiti del piano free (da sapere)
 
