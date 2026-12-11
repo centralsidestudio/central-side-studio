@@ -365,6 +365,12 @@ async function renderOwnerTab(tab, el, refreshBadges) {
             <label>oppure carica un file audio (solo file piccoli, max 25 MB)</label>
             <input name="audio" type="file" accept="audio/*">
             <button class="btn small" type="submit">Aggiungi demo</button></form>
+          <form class="importForm" data-id="${a.id}">
+            <label>Importa da cartella Drive — tutti i pezzi insieme</label>
+            <input name="folderUrl" placeholder="Incolla qui il link della cartella Drive" inputmode="url" required>
+            <p class="muted">Su Drive: condividi la cartella con “Chiunque abbia il link può visualizzare”, poi Copia link e incollalo qui. Importa tutti i file audio della cartella (mp3, wav, flac, m4a, aac, ogg, opus). I pezzi già presenti non vengono duplicati: puoi importare la stessa cartella più volte senza problemi.</p>
+            <button class="btn small" type="submit">Importa tutti i pezzi</button>
+            <div class="importMsg muted"></div></form>
         </div>`);
       }
       list.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
@@ -405,6 +411,16 @@ async function renderOwnerTab(tab, el, refreshBadges) {
           showOk('Demo caricata.');
           renderOwnerTab('artists', el, refreshBadges);
         } catch (err) { showErr(err.message); }
+      });
+      list.querySelectorAll('.importForm').forEach((f) => f.onsubmit = async (e) => {
+        e.preventDefault();
+        const msg = f.querySelector('.importMsg');
+        msg.textContent = 'Import in corso…';
+        try {
+          const d = await ownerApi(`/api/owner/artists/${f.dataset.id}/import-folder`, { method: 'POST', body: JSON.stringify({ folderUrl: f.folderUrl.value.trim() }) });
+          showOk(`Importati ${d.imported} pezzi${d.skipped ? ` · ${d.skipped} già presenti, saltati` : ''}${d.truncated ? ' · cartella molto grande: importati solo i primi 200' : ''}.`);
+          renderOwnerTab('artists', el, refreshBadges);
+        } catch (err) { msg.textContent = ''; showErr(err.message); }
       });
     }
     if (tab === 'requests') {

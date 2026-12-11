@@ -140,6 +140,65 @@ function parseDriveId(input) {
 }
 function driveEmbedUrl(id) { return id ? `https://drive.google.com/file/d/${id}/preview` : null; }
 
+// --- Google Drive: import di una cartella intera (vista pubblica incorporata) ---
+// Nessuna chiave API e nessun accesso nuovo: il server scarica la vista pubblica
+// della cartella (https://drive.google.com/embeddedfolderview?id=<ID>) e legge
+// nomi + ID dei file. La cartella deve essere condivisa "Chiunque abbia il
+// link può visualizzare", altrimenti la vista è vuota o chiede l'accesso.
+const AUDIO_EXTS = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus'];
+function parseDriveFolderId(input) {
+  const s = String(input || '').trim();
+  if (!s) return null;
+  let m = s.match(/\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = s.match(/embeddedfolderview\?id=([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = s.match(/^([A-Za-z0-9_-]{25,})$/);
+  if (m) return m[1];
+  return null;
+}
+function decodeHtmlEntities(s) {
+  return String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+}
+function parseEmbeddedFolderView(html) {
+  const out = [];
+  const re = /<div class="flip-entry" id="entry-([A-Za-z0-9_-]+)"[\s\S]*?<a href="([^"]+)"[\s\S]*?<div class="flip-entry-title">([^<]+)<\/div>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const href = m[2];
+    if (/\/drive\/folders\/|embeddedfolderview/.test(href)) continue; // sottocartella: ignorata
+    const idFromHref = (href.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
+    const name = decodeHtmlEntities(m[3]).trim();
+    const ext = name.split('.').pop().toLowerCase();
+    if (!AUDIO_EXTS.includes(ext)) continue; // solo file audio
+    const title = name.replace(/\.[^.]+$/, '').trim();
+    if (!title) continue;
+    out.push({ driveId: idFromHref || m[1], name, title });
+  }
+  return out;
+}
+// Base della vista incorporata: sovrascrivibile in test con DRIVE_EMBED_BASE.
+const DRIVE_EMBED_BASE = (process.env.DRIVE_EMBED_BASE || 'https://drive.google.com').replace(/\/$/, '');
+async function fetchDriveFolderFiles(folderId) {
+  const url = `${DRIVE_EMBED_BASE}/embeddedfolderview?id=${folderId}#list`;
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' },
+      signal: AbortSignal.timeout(20000), redirect: 'follow',
+    });
+  } catch (e) {
+    throw new Error('Non riesco a raggiungere Google Drive in questo momento. Riprova tra poco.');
+  }
+  if (!res.ok) throw new Error('Cartella non trovata o non accessibile. Controlla il link e che la cartella sia condivisa con “Chiunque abbia il link può visualizzare”.');
+  if (/accounts\.google\.com|ServiceLogin/.test(res.url)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
+  const html = await res.text();
+  if (/you need access|richiedi accesso|request access|need access/i.test(html)) throw new Error('La cartella non è condivisa pubblicamente. Su Drive: tasto destro sulla cartella → Condividi → “Chiunque abbia il link può visualizzare”.');
+  return parseEmbeddedFolderView(html);
+}
+
 const SLOT_STARTS = [15, 17, 19, 21]; // sessioni da 2 ore, ultima 21:00-23:00
 function slotError(dateStr, startHour) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return 'Data non valida.';
@@ -414,6 +473,39 @@ async function handleApi(req, res, pathname) {
         const tid = uid();
         await dbRun('INSERT INTO tracks (id, artist_id, title, status, filename, mime, size, source, drive_url, drive_id, embed_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', tid, id, title, 'demo', filename, mime, size, source, driveUrl, driveId, embedUrl, nowIso());
         return sendJson(res, 200, { ok: true, id: tid, source, embed_url: embedUrl });
+      }
+      // --- import da cartella Drive: tutti i pezzi insieme ---
+      // POST /api/owner/artists/:id/import-folder { folderUrl }
+      // Elenca i file audio della cartella pubblica (vista incorporata, senza
+      // chiavi API) e li aggiunge come tracce Drive. I file già presenti
+      // (stesso drive_id per lo stesso artista) vengono saltati, così un
+      // secondo import della stessa cartella non duplica niente. Il form del
+      // singolo pezzo resta invariato e funzionante.
+      if (method === 'POST' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/import-folder$/)) {
+        const id = pathname.split('/')[4];
+        const a = await dbGet('SELECT * FROM artists WHERE id = ?', id);
+        if (!a) return sendJson(res, 404, { error: 'Artista non trovato.' });
+        const b = await readJson(req);
+        const folderId = parseDriveFolderId(b.folderUrl || b.folderLink || '');
+        if (!folderId) return sendJson(res, 400, { error: 'Link cartella non riconosciuto. Incolla il link di condivisione della cartella Drive (deve essere “Chiunque abbia il link può visualizzare”).' });
+        let files;
+        try { files = await fetchDriveFolderFiles(folderId); } catch (e) { return sendJson(res, 400, { error: e.message }); }
+        if (!files.length) return sendJson(res, 400, { error: 'Nella cartella non ci sono file audio da importare. Controlla che la cartella sia condivisa con “Chiunque abbia il link può visualizzare” e che contenga file mp3, wav, flac, m4a, aac, ogg o opus.' });
+        const MAX_IMPORT = 200;
+        const truncated = files.length > MAX_IMPORT;
+        const batch = files.slice(0, MAX_IMPORT);
+        const existing = new Set((await dbAll('SELECT drive_id FROM tracks WHERE artist_id = ? AND drive_id IS NOT NULL', id)).map((r) => r.drive_id));
+        const imported = [];
+        let skipped = 0;
+        for (const f of batch) {
+          if (existing.has(f.driveId)) { skipped++; continue; }
+          const tid = uid();
+          const driveUrl = `https://drive.google.com/file/d/${f.driveId}/view`;
+          await dbRun('INSERT INTO tracks (id, artist_id, title, status, filename, mime, size, source, drive_url, drive_id, embed_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', tid, id, f.title, 'demo', null, null, 0, 'drive', driveUrl, f.driveId, driveEmbedUrl(f.driveId), nowIso());
+          existing.add(f.driveId);
+          imported.push({ id: tid, title: f.title, drive_id: f.driveId });
+        }
+        return sendJson(res, 200, { ok: true, imported: imported.length, skipped, total: files.length, truncated, tracks: imported });
       }
       const mTrack = pathname.match(/^\/api\/owner\/tracks\/([^/]+)$/);
       if (mTrack) {
