@@ -3,15 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<meta name="description" content="CENTRAL SIDE Studio, Lucca — cartella privata per artista, demo, richieste di modifica e prenotazioni.">
+<meta name="theme-color" content="#fafafa">
+<meta name="description" content="CENTRAL SIDE Studio, Lucca — studio di registrazione. Cartella privata per artista, demo, richieste di modifica e prenotazioni. Piazza Curtatone 147, lun–sab 15:00–23:00.">
+<meta property="og:title" content="CENTRAL SIDE Studio — Lucca">
+<meta property="og:description" content="Not a normal recording studio. Rec, shooting, video, cover, art direction.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/img/slide-6.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CENTRAL SIDE">
 <link rel="apple-touch-icon" href="/img/logo.jpg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/img/logo.jpg">
 <title>CENTRAL SIDE Studio — Lucca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -24,34 +32,60 @@
   <button id="logoutBtn" class="btn ghost small" style="display:none">Esci</button>
 </header>
 
-<section class="banner">
-  <img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()">
-  <div class="banner-text">
-    <h1>CENTRAL SIDE</h1>
-    <p>Not a normal recording studio. Rec, shooting, video, cover, art direction.</p>
-  </div>
+<section class="hero wrap" aria-labelledby="site-title">
+  <p class="hero-eyebrow">Studio di registrazione — Lucca</p>
+  <h1 id="site-title">Central<br>Side</h1>
+  <p class="hero-tagline">Not a normal recording studio. Rec, shooting, video, cover, art direction.</p>
+  <figure class="hero-figure">
+    <img src="/img/slide-6.jpg" alt="CENTRAL SIDE — illustrazione" onerror="this.remove()">
+    <figcaption>Lo studio — Lucca</figcaption>
+  </figure>
 </section>
 
 <main id="app" class="wrap"></main>
 
-<section class="wrap" id="photosSection">
-  <div class="acc">
-    <div class="acc-item" id="photoAcc">
-      <button class="acc-btn" id="photoAccBtn" aria-expanded="false"><span>Foto dello studio</span><span class="acc-chev" aria-hidden="true">+</span></button>
-      <div class="acc-panel" id="photoAccPanel" hidden>
-        <div class="photos" id="photoStrip">
-          <img src="/img/slide-1.jpg" alt="Sala di registrazione" onerror="this.remove()">
-          <img src="/img/slide-2.jpg" alt="Microfono e cuffie" onerror="this.remove()">
-          <img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" onerror="this.remove()">
-        </div>
-      </div>
-    </div>
+<section class="section wrap" aria-labelledby="gallery-title">
+  <div class="section-head">
+    <p class="eyebrow">Lo studio</p>
+    <h2 id="gallery-title">Foto dello studio</h2>
+    <p>Tocca una foto per vederla a schermo intero.</p>
+  </div>
+  <div class="gallery" id="photoStrip">
+    <figure>
+      <div class="photo-frame"><img src="/img/slide-1.jpg" alt="Sala di registrazione" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <figcaption>Sala di registrazione</figcaption>
+    </figure>
+    <figure>
+      <div class="photo-frame"><img src="/img/slide-2.jpg" alt="Microfono e cuffie" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <figcaption>Microfono e cuffie</figcaption>
+    </figure>
+    <figure>
+      <div class="photo-frame"><img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></div>
+      <figcaption>Postazione — Central Side</figcaption>
+    </figure>
   </div>
 </section>
 
 <footer class="wrap foot">
-  <p>CENTRAL SIDE Studio — Piazza Curtatone 147, Lucca · Lun–Sab 15:00–23:00 · Domenica chiuso</p>
-  <p><a href="https://www.instagram.com/centralside_studio/" target="_blank" rel="noopener">@centralside_studio</a></p>
+  <div class="foot-grid">
+    <div>
+      <h3>Studio</h3>
+      <p><strong>CENTRAL SIDE Studio</strong></p>
+      <p class="foot-note">Studio di registrazione</p>
+    </div>
+    <div>
+      <h3>Dove e orari</h3>
+      <p>Piazza Curtatone 147, Lucca</p>
+      <p>Lun–Sab 15:00–23:00</p>
+      <p class="foot-note">Domenica chiuso</p>
+    </div>
+    <div>
+      <h3>Segui</h3>
+      <p><a href="https://www.instagram.com/centralside_studio/" target="_blank" rel="noopener">@centralside_studio</a></p>
+      <p class="foot-note">Instagram</p>
+    </div>
+  </div>
+  <p class="foot-base">Central Side — Lucca</p>
 </footer>
 
 <div id="lightbox" class="lightbox" hidden role="dialog" aria-label="Foto a schermo intero">
@@ -61,22 +95,7 @@
 
 <script src="/app.js"></script>
 <script>
-// Tendina "Foto dello studio": chiusa di default, si apre/chiude da sola.
-(function () {
-  var btn = document.getElementById('photoAccBtn');
-  var item = document.getElementById('photoAcc');
-  var panel = document.getElementById('photoAccPanel');
-  if (!btn || !item || !panel) return;
-  btn.addEventListener('click', function () {
-    var isOpen = btn.getAttribute('aria-expanded') === 'true';
-    btn.setAttribute('aria-expanded', String(!isOpen));
-    panel.hidden = isOpen;
-    item.classList.toggle('open', !isOpen);
-  });
-})();
-</script>
-<script>
-// Lightbox per le 3 foto in fondo alla pagina (#photoStrip): click = schermo intero.
+// Lightbox per le 3 foto della galleria (#photoStrip): click = schermo intero.
 (function () {
   var strip = document.getElementById('photoStrip');
   var box = document.getElementById('lightbox');
