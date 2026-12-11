@@ -34,10 +34,19 @@
 
 <main id="app" class="wrap"></main>
 
-<section class="photos wrap" id="photoStrip">
-  <img src="/img/slide-1.jpg" alt="Sala di registrazione" onerror="this.remove()">
-  <img src="/img/slide-2.jpg" alt="Microfono e cuffie" onerror="this.remove()">
-  <img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" onerror="this.remove()">
+<section class="wrap" id="photosSection">
+  <div class="acc">
+    <div class="acc-item" id="photoAcc">
+      <button class="acc-btn" id="photoAccBtn" aria-expanded="false"><span>Foto dello studio</span><span class="acc-chev" aria-hidden="true">+</span></button>
+      <div class="acc-panel" id="photoAccPanel" hidden>
+        <div class="photos" id="photoStrip">
+          <img src="/img/slide-1.jpg" alt="Sala di registrazione" onerror="this.remove()">
+          <img src="/img/slide-2.jpg" alt="Microfono e cuffie" onerror="this.remove()">
+          <img src="/img/slide-4.jpg" alt="Postazione con neon CENTRAL SIDE" onerror="this.remove()">
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <footer class="wrap foot">
@@ -51,6 +60,21 @@
 </div>
 
 <script src="/app.js"></script>
+<script>
+// Tendina "Foto dello studio": chiusa di default, si apre/chiude da sola.
+(function () {
+  var btn = document.getElementById('photoAccBtn');
+  var item = document.getElementById('photoAcc');
+  var panel = document.getElementById('photoAccPanel');
+  if (!btn || !item || !panel) return;
+  btn.addEventListener('click', function () {
+    var isOpen = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    panel.hidden = isOpen;
+    item.classList.toggle('open', !isOpen);
+  });
+})();
+</script>
 <script>
 // Lightbox per le 3 foto in fondo alla pagina (#photoStrip): click = schermo intero.
 (function () {

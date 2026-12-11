@@ -53,6 +53,11 @@ td, th { border-bottom: 1px solid var(--line); padding: 8px 4px; text-align: lef
 .acc-chev { color: var(--danger); font-size: 22px; line-height: 1; flex-shrink: 0; }
 .acc-item.open .acc-chev { transform: rotate(45deg); }
 .acc-panel { padding: 0 16px 14px; color: #ddd; font-size: 14px; line-height: 1.6; }
+/* Tendina "Foto dello studio": la griglia dentro il pannello staccata dal bottone. */
+.acc-panel .photos { margin-top: 12px; }
+/* Testata tendina traccia: titolo + badge di stato visibili anche da chiusa. */
+.acc-btn .track-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.acc-btn .track-head strong { overflow-wrap: anywhere; }
 .acc-panel p { margin: 8px 0; }
 .acc-panel strong { color: #fff; }
 .foot { color: var(--muted); font-size: 13px; text-align: center; padding-bottom: 40px; }

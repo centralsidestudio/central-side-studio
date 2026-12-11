@@ -170,25 +170,44 @@ async function renderArtistTab(tab, el) {
   try {
     if (tab === 'tracks') {
       const { tracks } = await artistApi('/api/artist/tracks');
-      el.innerHTML = tracks.length ? '' : '<p class="muted">Ancora nessuna demo nella tua cartella. Alex le caricherà dopo le sessioni.</p>';
-      tracks.forEach((t) => {
-        // La traccia si ascolta DENTRO il sito: Drive incorporato (player Google Drive)
-        // oppure file caricato. Mai un link che apre un'altra pagina.
-        const player = t.source === 'drive' && t.embed_url
-          ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe><p class="muted">Si ascolta qui dentro, senza uscire dal sito.</p>`
-          : t.filename
-            ? `<audio controls preload="none" src="/api/artist/tracks/${t.id}/audio"></audio>`
-            : '<p class="muted">Audio non ancora caricato.</p>';
-        el.insertAdjacentHTML('beforeend', `<div class="card">
-          <strong>${esc(t.title)}</strong> <span class="badge dim">${esc(t.status)}</span>
-          ${player}
-          <form class="reqForm" data-track="${t.id}">
-            <label>Cosa vuoi cambiare?</label>
-            <select name="part">${PARTS.map((p) => `<option>${p}</option>`).join('')}</select>
-            <textarea name="note" rows="2" placeholder="Es. qui voglio cambiare la doppia, la voce più alta..."></textarea>
-            <button class="btn small" type="submit">Invia richiesta ad Alex</button>
-          </form></div>`);
-      });
+      if (!tracks.length) {
+        el.innerHTML = '<p class="muted">Ancora nessuna demo nella tua cartella. Alex le caricherà dopo le sessioni.</p>';
+      } else {
+        // Ogni traccia è una tendina chiusa di default: da chiusa si vedono
+        // solo titolo e stato, così la lista resta corta e si trova subito
+        // la traccia. Ogni tendina si apre/chiude da sola, indipendente.
+        el.innerHTML = `<div class="acc">${tracks.map((t) => {
+          // La traccia si ascolta DENTRO il sito: Drive incorporato (player Google Drive)
+          // oppure file caricato. Mai un link che apre un'altra pagina.
+          const player = t.source === 'drive' && t.embed_url
+            ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe><p class="muted">Si ascolta qui dentro, senza uscire dal sito.</p>`
+            : t.filename
+              ? `<audio controls preload="none" src="/api/artist/tracks/${t.id}/audio"></audio>`
+              : '<p class="muted">Audio non ancora caricato.</p>';
+          return `<div class="acc-item track-acc">
+            <button class="acc-btn" aria-expanded="false"><span class="track-head"><strong>${esc(t.title)}</strong> <span class="badge dim">${esc(t.status)}</span></span><span class="acc-chev" aria-hidden="true">+</span></button>
+            <div class="acc-panel" hidden>
+              ${player}
+              <form class="reqForm" data-track="${t.id}">
+                <label>Cosa vuoi cambiare?</label>
+                <select name="part">${PARTS.map((p) => `<option>${p}</option>`).join('')}</select>
+                <textarea name="note" rows="2" placeholder="Es. qui voglio cambiare la doppia, la voce più alta..."></textarea>
+                <button class="btn small" type="submit">Invia richiesta ad Alex</button>
+              </form>
+            </div>
+          </div>`;
+        }).join('')}</div>`;
+        el.querySelectorAll('.track-acc .acc-btn').forEach((btn) => {
+          btn.onclick = () => {
+            const item = btn.closest('.acc-item');
+            const panel = item.querySelector('.acc-panel');
+            const isOpen = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', String(!isOpen));
+            panel.hidden = isOpen;
+            item.classList.toggle('open', !isOpen);
+          };
+        });
+      }
       el.querySelectorAll('.reqForm').forEach((f) => f.onsubmit = async (e) => {
         e.preventDefault();
         try {
