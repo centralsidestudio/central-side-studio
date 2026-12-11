@@ -268,7 +268,7 @@ async function handleApi(req, res, pathname) {
         return sendJson(res, 200, { ok: true });
       }
       if (method === 'GET' && pathname === '/api/artist/tracks') {
-        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC", artist.id);
+        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY title COLLATE NOCASE ASC, created_at ASC", artist.id);
         return sendJson(res, 200, { tracks: rows });
       }
       if (method === 'GET' && pathname.startsWith('/api/artist/tracks/') && pathname.endsWith('/audio')) {
@@ -328,7 +328,7 @@ async function handleApi(req, res, pathname) {
     if (pathname.startsWith('/api/owner/') && pathname !== '/api/owner/login') {
       if (!(await ownerAuthed(req))) return sendJson(res, 401, { error: 'Accesso titolare richiesto.' });
       if (method === 'GET' && pathname === '/api/owner/artists') {
-        const rows = await dbAll(`SELECT a.*, (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = a.id) AS track_count, (SELECT COUNT(*) FROM change_requests cr WHERE cr.artist_id = a.id AND cr.done = 0) AS open_requests FROM artists a ORDER BY a.created_at DESC`);
+        const rows = await dbAll(`SELECT a.*, (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = a.id) AS track_count, (SELECT COUNT(*) FROM change_requests cr WHERE cr.artist_id = a.id AND cr.done = 0) AS open_requests FROM artists a ORDER BY a.name COLLATE NOCASE ASC, a.created_at ASC`);
         return sendJson(res, 200, { artists: rows });
       }
       if (method === 'POST' && pathname === '/api/owner/artists') {
@@ -379,7 +379,7 @@ async function handleApi(req, res, pathname) {
       }
       if (method === 'GET' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/tracks$/)) {
         const id = pathname.split('/')[4];
-        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY created_at DESC", id);
+        const rows = await dbAll("SELECT id, title, status, filename, mime, size, COALESCE(source, 'upload') AS source, drive_url, drive_id, embed_url, created_at FROM tracks WHERE artist_id = ? ORDER BY title COLLATE NOCASE ASC, created_at ASC", id);
         return sendJson(res, 200, { tracks: rows });
       }
       if (method === 'POST' && pathname.match(/^\/api\/owner\/artists\/[^/]+\/tracks$/)) {

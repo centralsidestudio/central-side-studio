@@ -21,6 +21,11 @@ async function api(path, opts = {}) {
 const artistApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Artist-Token': store.artistToken || '' } });
 const ownerApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Owner-Token': store.ownerToken || '' } });
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Ordinamento alfabetico italiano (case-insensitive, accenti ignorati):
+// cartelle degli artisti e brani dentro le cartelle si trovano per nome,
+// non per ordine di creazione. Il server ordina già così; questo è il
+// secondo livello di sicurezza lato client.
+const byNameIT = (a, b) => String(a).localeCompare(String(b), 'it', { sensitivity: 'base' });
 const fmtDate = (d) => { const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y}`; };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -170,6 +175,7 @@ async function renderArtistTab(tab, el) {
   try {
     if (tab === 'tracks') {
       const { tracks } = await artistApi('/api/artist/tracks');
+      tracks.sort((x, y) => byNameIT(x.title, y.title)); // brani in ordine alfabetico
       if (!tracks.length) {
         el.innerHTML = '<p class="muted">Ancora nessuna demo nella tua cartella. Alex le caricherà dopo le sessioni.</p>';
       } else {
@@ -321,6 +327,7 @@ async function renderOwnerTab(tab, el, refreshBadges) {
   try {
     if (tab === 'artists') {
       const { artists } = await ownerApi('/api/owner/artists');
+      artists.sort((x, y) => byNameIT(x.name, y.name)); // cartelle in ordine alfabetico
       el.innerHTML = `
         <form id="newArtist"><label>Nuovo artista (solo il nome, il codice si genera da solo)</label>
         <div class="row"><input id="aName" placeholder="Nome artista" style="flex:1"><button class="btn" type="submit">Crea cartella</button></div></form>
@@ -335,6 +342,7 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       if (!artists.length) list.innerHTML = '<p class="muted">Nessun artista ancora. Crea la prima cartella qui sopra.</p>';
       for (const a of artists) {
         const { tracks } = await ownerApi(`/api/owner/artists/${a.id}/tracks`);
+        tracks.sort((x, y) => byNameIT(x.title, y.title)); // brani in ordine alfabetico
         list.insertAdjacentHTML('beforeend', `<div class="card">
           <strong>${esc(a.name)}</strong> ${a.code_active ? '' : '<span class="badge dim">Codice revocato</span>'}
           <span class="muted"> · ${a.track_count} tracce · ${a.open_requests} richieste aperte</span><br>
