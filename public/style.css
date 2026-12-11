@@ -139,8 +139,8 @@ img { max-width: 100%; }
   transition: transform 200ms ease, opacity 200ms ease;
 }
 .gallery img:hover { transform: scale(1.02); opacity: .94; }
-/* Le foto sono PULITE: nessuna ragnatela sopra le immagini. La ragnatela
-   cromata è solo lo sfondo (.bg-fx), le foto stanno sopra di essa. */
+/* Le foto sono PULITE: nessun effetto sopra le immagini. Il cromo liquido
+   è solo lo sfondo (.bg-fx), le foto stanno sopra di esso. */
 /* Vecchia griglia (compatibilità): non più usata in homepage, resta neutra. */
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .photos img { width: 100%; height: 190px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); cursor: zoom-in; }
@@ -272,7 +272,7 @@ audio { width: 100%; margin-top: 6px; }
 }
 
 /* ---------- Background ambientale DARK EXPERIMENTAL ---------- */
-/* Livello fisso dietro a tutto: membrane cromate dai bordi, centro pulito.
+/* Livello fisso dietro a tutto: cromo liquido dai bordi, centro pulito.
    Non intercetta click, non copre il contenuto (il contenuto sta sopra). */
 .bg-fx {
   position: fixed; inset: 0; z-index: 0;
@@ -294,20 +294,19 @@ audio { width: 100%; margin-top: 6px; }
   opacity: .05;
   mix-blend-mode: overlay;
 }
-/* Tile di ragnatela ripetuto su tutta l'altezza della pagina: la grafica
-   ambientale è presente accanto a OGNI sezione (ai lati delle card, negli
-   spazi tra una sezione e l'altra), non solo in alto e in basso. Il velo
-   radiale centrale (vedi .bg-fx::after) la sfuma verso il centro, così
-   dietro ai testi c'è sempre nero pulito; ai bordi e negli spazi liberi
-   resta ben visibile e FITTA, come nel riferimento: il fondale è ragnatela
-   ovunque, le foto e i testi stanno puliti sopra di essa. Su mobile
-   l'opacità scende ma la ragnatela resta visibile (vedi sotto). */
+/* Riflesso liquido tenue ripetuto su tutta l'altezza della pagina: il cromo
+   liquido è presente accanto a OGNI sezione (ai lati delle card, negli spazi
+   tra una sezione e l'altra), ma in forma molto tenue — il protagonista è il
+   cromo liquido pieno della SVG principale (.bg-svg). Il velo radiale
+   centrale (vedi .bg-fx::after) lo sfuma verso il centro, così dietro ai
+   testi c'è sempre nero pulito; ai bordi e negli spazi liberi resta un
+   leggero riflesso metallico. Su mobile l'opacità scende ma resta visibile. */
 .bg-web-tile {
   position: absolute; inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cg fill='none' stroke='%23ffffff' stroke-linecap='round'%3E%3Cpath d='M-10 60 C80 30 160 90 240 60 C300 40 340 70 370 50' stroke-width='2' opacity='.9'/%3E%3Cpath d='M-10 200 C70 170 150 220 230 190 C300 165 340 200 370 180' stroke-width='2' opacity='.8'/%3E%3Cpath d='M60 -10 C80 90 40 180 90 370' stroke-width='2' opacity='.8'/%3E%3Cpath d='M240 -10 C220 100 270 200 240 370' stroke-width='2' opacity='.8'/%3E%3Cpath d='M-10 300 C100 270 200 320 280 290 C330 275 350 300 370 285' stroke-width='1.5' opacity='.7'/%3E%3Cpath d='M180 -10 C160 90 200 180 170 370' stroke-width='1.5' opacity='.7'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='90' cy='60' r='3' opacity='.9'/%3E%3Ccircle cx='230' cy='190' r='2.5' opacity='.9'/%3E%3Ccircle cx='170' cy='290' r='2.5' opacity='.9'/%3E%3Cpath d='M0-10 L2-2 L10 0 L2 2 L0 10 L-2 2 L-10 0 L-2-2 Z' transform='translate(300,90)' opacity='.8'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 360px 360px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cg fill='none' stroke='%23ffffff' stroke-linecap='round'%3E%3Cpath d='M-20 120 C120 60 260 160 500 100' stroke-width='26' opacity='.22'/%3E%3Cpath d='M-20 300 C140 240 300 340 500 280' stroke-width='20' opacity='.18'/%3E%3Cpath d='M120 -20 C160 140 100 300 180 500' stroke-width='18' opacity='.15'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Cellipse cx='330' cy='180' rx='90' ry='34' opacity='.07' transform='rotate(-18 330 180)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 480px 480px;
   background-repeat: repeat;
-  opacity: .3;
+  opacity: .4;
   mix-blend-mode: screen;
 }
 /* Il contenuto sta sopra il background (la topbar è già sticky con z-index 10). */
@@ -321,11 +320,11 @@ audio { width: 100%; margin-top: 6px; }
 @keyframes fx-drift-b { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-12px, -8px) rotate(-.5deg); } }
 @keyframes fx-twinkle { from { opacity: .25; } to { opacity: .85; } }
 
-/* Mobile: forme ridotte ma SEMPRE visibili (non spariscono: la ragnatela di
-   sfondo resta visibile anche su schermi stretti, le foto sono pulite). */
+/* Mobile: forme ridotte ma SEMPRE visibili (non spariscono: il cromo liquido
+   di sfondo resta visibile anche su schermi stretti, le foto sono pulite). */
 @media (max-width: 768px) {
   .bg-svg { opacity: .85; }
-  .bg-web-tile { opacity: .18; }
+  .bg-web-tile { opacity: .25; }
 }
 /* Riduzione movimento: animazioni ambientali disattivate. */
 @media (prefers-reduced-motion: reduce) {
