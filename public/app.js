@@ -33,6 +33,30 @@ const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.get
 function showErr(msg) { app.insertAdjacentHTML('afterbegin', `<div class="err">${esc(msg)}</div>`); }
 function showOk(msg) { app.insertAdjacentHTML('afterbegin', `<div class="okmsg">${esc(msg)}</div>`); }
 
+// Player Drive pigro: nel DOM iniziale va solo un segnaposto leggero.
+// L'iframe (pesante, soprattutto su iPhone con centinaia di tracce) viene
+// creato solo aprendo la tendina della traccia e rimosso alla chiusura,
+// così in pagina resta al massimo il player che si sta davvero guardando.
+function drivePlayerSlot(t) {
+  return `<div class="drive-player-slot" data-embed-url="${esc(t.embed_url)}" data-title="${esc(t.title)}"></div>`;
+}
+function mountDrivePlayers(scope) {
+  if (!scope) return;
+  scope.querySelectorAll('.drive-player-slot').forEach((slot) => {
+    if (slot.querySelector('iframe.drive-player')) return;
+    const iframe = document.createElement('iframe');
+    iframe.className = 'drive-player';
+    iframe.src = slot.dataset.embedUrl;
+    iframe.allow = 'autoplay';
+    iframe.title = `Ascolta ${slot.dataset.title}`;
+    slot.appendChild(iframe);
+  });
+}
+function unmountDrivePlayers(scope) {
+  if (!scope) return;
+  scope.querySelectorAll('iframe.drive-player').forEach((iframe) => iframe.remove());
+}
+
 // ---------------- HOME ----------------
 // SITE_MODE arriva dal server (/api/config): 'artist' = solo artisti,
 // 'owner' = solo titolare, 'both' = entrambe (default).
@@ -186,7 +210,7 @@ async function renderArtistTab(tab, el) {
           // La traccia si ascolta DENTRO il sito: Drive incorporato (player Google Drive)
           // oppure file caricato. Mai un link che apre un'altra pagina.
           const player = t.source === 'drive' && t.embed_url
-            ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe><p class="muted">Si ascolta qui dentro, senza uscire dal sito.</p>`
+            ? `${drivePlayerSlot(t)}<p class="muted">Si ascolta qui dentro, senza uscire dal sito.</p>`
             : t.filename
               ? `<audio controls preload="none" src="/api/artist/tracks/${t.id}/audio"></audio>`
               : '<p class="muted">Audio non ancora caricato.</p>';
@@ -212,6 +236,7 @@ async function renderArtistTab(tab, el) {
             btn.setAttribute('aria-expanded', String(!isOpen));
             panel.hidden = isOpen;
             item.classList.toggle('open', !isOpen);
+            if (isOpen) unmountDrivePlayers(panel); else mountDrivePlayers(panel);
           };
         });
       }
@@ -392,7 +417,7 @@ async function renderOwnerTab(tab, el, refreshBadges) {
             return `<div class="acc-item track-acc${tOpen ? ' open' : ''}" data-track="${t.id}">
             <button class="acc-btn" aria-expanded="${tOpen}"><span class="track-head"><strong>${esc(t.title)}</strong> <span class="badge dim">${esc(t.status)}</span> <span class="badge dim">${t.source === 'drive' ? 'Drive' : 'Caricata'}</span></span><span class="acc-chev" aria-hidden="true">+</span></button>
             <div class="acc-panel"${tOpen ? '' : ' hidden'}>
-            ${t.source === 'drive' && t.embed_url ? `<iframe class="drive-player" src="${esc(t.embed_url)}" allow="autoplay" title="Ascolta ${esc(t.title)}"></iframe>` : t.filename ? `<audio controls preload="none" src="/api/owner/tracks/${t.id}/audio"></audio>` : ''}
+            ${t.source === 'drive' && t.embed_url ? drivePlayerSlot(t) : t.filename ? `<audio controls preload="none" src="/api/owner/tracks/${t.id}/audio"></audio>` : ''}
             <button class="btn ghost small" data-del-track="${t.id}">Elimina traccia</button></div>
           </div>`; }).join('')}</div>` : '<p class="muted">Nessuna demo caricata.</p>'}
           <form class="upForm" data-id="${a.id}">
@@ -415,11 +440,29 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       // Tendine artista e traccia: ognuna si apre/chiude da sola, senza
       // chiudere le altre. Lo stato resta nel Set e viene ripristinato al
       // prossimo render (vedi aOpen / tOpen nel template qui sopra).
+      // I player Drive esistono solo nelle tracce aperte e visibili: al
+      // render iniziale si montano solo quelle già aperte in una cartella
+      // artista aperta; chiudendo traccia o cartella vengono rimossi.
+      list.querySelectorAll('.artist-acc.open .track-acc.open > .acc-panel').forEach(mountDrivePlayers);
       list.querySelectorAll('.artist-acc > .acc-btn').forEach((btn) => {
-        btn.onclick = () => toggleOwnerAcc(btn, ownerOpenArtists, btn.closest('.artist-acc').dataset.artist);
+        btn.onclick = () => {
+          const item = btn.closest('.artist-acc');
+          toggleOwnerAcc(btn, ownerOpenArtists, item.dataset.artist);
+          if (btn.getAttribute('aria-expanded') === 'true') {
+            item.querySelectorAll('.track-acc.open > .acc-panel').forEach(mountDrivePlayers);
+          } else {
+            unmountDrivePlayers(item);
+          }
+        };
       });
       list.querySelectorAll('.track-acc > .acc-btn').forEach((btn) => {
-        btn.onclick = () => toggleOwnerAcc(btn, ownerOpenTracks, btn.closest('.track-acc').dataset.track);
+        btn.onclick = () => {
+          const item = btn.closest('.track-acc');
+          const panel = item.querySelector(':scope > .acc-panel');
+          toggleOwnerAcc(btn, ownerOpenTracks, item.dataset.track);
+          if (btn.getAttribute('aria-expanded') === 'true') mountDrivePlayers(panel);
+          else unmountDrivePlayers(panel);
+        };
       });
       list.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
         const act = b.dataset.act;
