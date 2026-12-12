@@ -320,11 +320,30 @@ audio { width: 100%; margin-top: 6px; }
 @keyframes fx-drift-b { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-12px, -8px) rotate(-.5deg); } }
 @keyframes fx-twinkle { from { opacity: .25; } to { opacity: .85; } }
 
-/* Mobile: forme ridotte ma SEMPRE visibili (non spariscono: il cromo liquido
-   di sfondo resta visibile anche su schermi stretti, le foto sono pulite). */
+/* Mobile: stesso cromo liquido statico, ma senza il lavoro continuo che può
+   saturare Safari iOS. Le membrane e i gradienti restano; su schermi stretti
+   si spengono drift/twinkle, blur SVG e blend mode a schermo intero. I riflessi
+   che desktop sfuma col blur vengono solo attenuati, così il centro resta
+   pulito e le foto/testi non vengono coperti. Desktop invariato. */
 @media (max-width: 768px) {
   .bg-svg { opacity: .85; }
-  .bg-web-tile { opacity: .25; }
+  .fx-drift-a,
+  .fx-drift-b,
+  .fx-twinkle {
+    animation: none !important;
+    transform: none !important;
+  }
+  .bg-svg [filter] { filter: none !important; }
+  .bg-svg ellipse { opacity: .12; }
+  .bg-svg path[filter] { opacity: .35; }
+  .bg-grain {
+    mix-blend-mode: normal;
+    opacity: .025;
+  }
+  .bg-web-tile {
+    opacity: .16;
+    mix-blend-mode: normal;
+  }
 }
 /* Riduzione movimento: animazioni ambientali disattivate. */
 @media (prefers-reduced-motion: reduce) {
