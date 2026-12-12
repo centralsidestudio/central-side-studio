@@ -13,13 +13,50 @@ const store = {
 };
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  } catch {
+    // Nessun contatto col server (rete giù o servizio Render Free che si
+    // sta svegliando): status 0, NON è un errore di login e non deve mai
+    // far cancellare i token salvati.
+    const e = new Error('Connessione al server non riuscita. Riprova tra qualche secondo.');
+    e.status = 0;
+    throw e;
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Errore di rete.');
+  if (!res.ok) {
+    const e = new Error(data.error || 'Errore di rete.');
+    e.status = res.status;
+    throw e;
+  }
   return data;
 }
 const artistApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Artist-Token': store.artistToken || '' } });
 const ownerApi = (p, o = {}) => api(p, { ...o, headers: { 'X-Owner-Token': store.ownerToken || '' } });
+
+// Solo un 401 vero (sessione scaduta o codice revocato/rigenerato) deve
+// buttare fuori l'utente. Errori di rete (status 0) e 5xx — tipici mentre
+// Render Free si sveglia dal sonno, soprattutto la mattina — non devono
+// mai cancellare i token: altrimenti artisti e titolare devono reinserire
+// codice/password a ogni risveglio del server.
+const isAuthError = (e) => !!e && e.status === 401;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Riprova una chiamata finché il server non risponde (rete/5xx), coprendo
+// il risveglio di Render Free (~50s). Un 401 non si riprova: va gestito
+// subito da chi chiama. onWait, se presente, mostra lo stato d'attesa.
+async function withWakeRetry(fn, onWait) {
+  const delays = [2000, 3000, 5000, 8000, 12000, 15000, 15000]; // ~60s in tutto
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (isAuthError(e) || i >= delays.length) throw e;
+      if (onWait) onWait();
+      await sleep(delays[i]);
+    }
+  }
+}
+const WAKING_MSG = 'Un attimo, il sito si sta svegliando…';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Ordinamento alfabetico italiano (case-insensitive, accenti ignorati):
 // cartelle degli artisti e brani dentro le cartelle si trovano per nome,
@@ -164,8 +201,12 @@ function viewArtistLogin() {
     </div>`;
   $('#backBtn').onclick = viewHome;
   $('#loginBtn').onclick = async () => {
+    const code = $('#code').value;
     try {
-      const d = await api('/api/artist/login', { method: 'POST', body: JSON.stringify({ code: $('#code').value }) });
+      const d = await withWakeRetry(
+        () => api('/api/artist/login', { method: 'POST', body: JSON.stringify({ code }) }),
+        () => { $('#msg').innerHTML = `<p class="muted">${WAKING_MSG}</p>`; },
+      );
       store.artistToken = d.token;
       viewArtist(d.artist.name);
     } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
@@ -195,7 +236,19 @@ async function viewArtist(name) {
   renderArtistTab('tracks', tabEl);
 }
 
+// Caricamento di un tab artista: se il server si sta svegliando (rete/5xx)
+// si aspetta e si riprova da soli, senza buttare fuori l'artista. Solo il
+// 401 vero cancella il token (gestito in renderArtistTabOnce).
 async function renderArtistTab(tab, el) {
+  try {
+    await withWakeRetry(() => renderArtistTabOnce(tab, el), () => { el.innerHTML = `<p class="muted">${WAKING_MSG}</p>`; });
+  } catch (e) {
+    el.innerHTML = `<div class="err">${esc(e.message)}</div><div class="row"><button class="btn small" id="tabRetry">Riprova</button></div>`;
+    el.querySelector('#tabRetry').onclick = () => renderArtistTab(tab, el);
+  }
+}
+
+async function renderArtistTabOnce(tab, el) {
   try {
     if (tab === 'tracks') {
       const { tracks } = await artistApi('/api/artist/tracks');
@@ -266,8 +319,15 @@ async function renderArtistTab(tab, el) {
         <div id="slots"></div><div id="bMsg"></div>`;
       const load = async () => {
         const date = $('#bDate').value;
-        const d = await api(`/api/public/slots?date=${date}`);
         const box = $('#slots');
+        let d;
+        try {
+          d = await withWakeRetry(() => api(`/api/public/slots?date=${date}`), () => { box.innerHTML = `<p class="muted">${WAKING_MSG}</p>`; });
+        } catch (err) {
+          box.innerHTML = `<div class="err">${esc(err.message)}</div><div class="row"><button class="btn small" id="slotsRetry">Riprova</button></div>`;
+          box.querySelector('#slotsRetry').onclick = load;
+          return;
+        }
         if (d.closed) { box.innerHTML = '<p class="muted">La domenica lo studio è chiuso.</p>'; return; }
         box.innerHTML = d.slots.map((s) => `<button class="slot ${s.taken ? 'taken' : ''}" data-h="${s.startHour}" ${s.taken ? 'disabled' : ''}>${s.taken ? 'Occupato · ' : ''}${SLOT_LABEL(s.startHour)}</button>`).join('');
         box.querySelectorAll('.slot:not(.taken)').forEach((b) => b.onclick = async () => {
@@ -290,8 +350,10 @@ async function renderArtistTab(tab, el) {
       });
       el.querySelectorAll('[data-id]').forEach((btn) => btn.onclick = async () => {
         if (!confirm('Cancellare questa prenotazione?')) return;
-        await artistApi(`/api/artist/bookings/${btn.dataset.id}`, { method: 'DELETE' });
-        renderArtistTab('mybookings', el);
+        try {
+          await artistApi(`/api/artist/bookings/${btn.dataset.id}`, { method: 'DELETE' });
+          renderArtistTab('mybookings', el);
+        } catch (err) { showErr(err.message); }
       });
     }
     if (tab === 'requests') {
@@ -304,8 +366,11 @@ async function renderArtistTab(tab, el) {
       });
     }
   } catch (e) {
-    if (e.message.includes('Sessione scaduta')) { store.artistToken = null; viewArtistLogin(); return; }
-    el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    // Solo il 401 vero (sessione scaduta o codice revocato/rigenerato)
+    // cancella il token e rimanda al login. Rete/5xx risalgono a
+    // renderArtistTab, che aspetta il risveglio del server e riprova.
+    if (isAuthError(e)) { store.artistToken = null; viewArtistLogin(); return; }
+    throw e;
   }
 }
 
@@ -321,8 +386,12 @@ function viewOwnerLogin() {
     <p class="muted">Se hai dimenticato la password, cambiala su Render &gt; Environment &gt; OWNER_PASSWORD.</p></div>`;
   $('#backBtn').onclick = viewHome;
   $('#loginBtn').onclick = async () => {
+    const password = $('#pw').value;
     try {
-      const d = await api('/api/owner/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
+      const d = await withWakeRetry(
+        () => api('/api/owner/login', { method: 'POST', body: JSON.stringify({ password }) }),
+        () => { $('#msg').innerHTML = `<p class="muted">${WAKING_MSG}</p>`; },
+      );
       store.ownerToken = d.token;
       viewOwner();
     } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
@@ -344,11 +413,15 @@ async function viewOwner() {
   const tabEl = $('#tab');
   const refreshBadges = async () => {
     try {
-      const { requests } = await ownerApi('/api/owner/requests');
-      const open = requests.filter((r) => !r.done).length;
-      $('#reqBadge').textContent = open ? `(${open})` : '';
-      const { unread } = await ownerApi('/api/owner/notifications');
-      $('#notifBadge').textContent = unread ? `(${unread})` : '';
+      await withWakeRetry(async () => {
+        const { requests } = await ownerApi('/api/owner/requests');
+        const open = requests.filter((r) => !r.done).length;
+        const reqBadge = $('#reqBadge');
+        if (reqBadge) reqBadge.textContent = open ? `(${open})` : '';
+        const { unread } = await ownerApi('/api/owner/notifications');
+        const notifBadge = $('#notifBadge');
+        if (notifBadge) notifBadge.textContent = unread ? `(${unread})` : '';
+      });
     } catch {}
   };
   refreshBadges();
@@ -375,7 +448,19 @@ function toggleOwnerAcc(btn, openSet, id) {
   if (isOpen) openSet.delete(id); else openSet.add(id);
 }
 
+// Caricamento di un tab titolare: se il server si sta svegliando (rete/5xx)
+// si aspetta e si riprova da soli, senza buttare fuori il titolare. Solo il
+// 401 vero cancella il token (gestito in renderOwnerTabOnce).
 async function renderOwnerTab(tab, el, refreshBadges) {
+  try {
+    await withWakeRetry(() => renderOwnerTabOnce(tab, el, refreshBadges), () => { el.innerHTML = `<p class="muted">${WAKING_MSG}</p>`; });
+  } catch (e) {
+    el.innerHTML = `<div class="err">${esc(e.message)}</div><div class="row"><button class="btn small" id="tabRetry">Riprova</button></div>`;
+    el.querySelector('#tabRetry').onclick = () => renderOwnerTab(tab, el, refreshBadges);
+  }
+}
+
+async function renderOwnerTabOnce(tab, el, refreshBadges) {
   try {
     if (tab === 'artists') {
       const { artists } = await ownerApi('/api/owner/artists');
@@ -386,9 +471,11 @@ async function renderOwnerTab(tab, el, refreshBadges) {
         <div id="list" class="acc"></div>`;
       $('#newArtist').onsubmit = async (e) => {
         e.preventDefault();
-        const d = await ownerApi('/api/owner/artists', { method: 'POST', body: JSON.stringify({ name: $('#aName').value }) });
-        showOk(`Cartella creata per ${d.artist.name}. Codice: ${d.artist.code}`);
-        renderOwnerTab('artists', el, refreshBadges);
+        try {
+          const d = await ownerApi('/api/owner/artists', { method: 'POST', body: JSON.stringify({ name: $('#aName').value }) });
+          showOk(`Cartella creata per ${d.artist.name}. Codice: ${d.artist.code}`);
+          renderOwnerTab('artists', el, refreshBadges);
+        } catch (err) { showErr(err.message); }
       };
       const list = $('#list');
       if (!artists.length) list.innerHTML = '<p class="muted">Nessun artista ancora. Crea la prima cartella qui sopra.</p>';
@@ -476,9 +563,11 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       });
       list.querySelectorAll('[data-del-track]').forEach((b) => b.onclick = async () => {
         if (!confirm('Eliminare questa traccia?')) return;
-        await ownerApi(`/api/owner/tracks/${b.dataset.delTrack}`, { method: 'DELETE' });
-        ownerOpenTracks.delete(b.dataset.delTrack);
-        renderOwnerTab('artists', el, refreshBadges);
+        try {
+          await ownerApi(`/api/owner/tracks/${b.dataset.delTrack}`, { method: 'DELETE' });
+          ownerOpenTracks.delete(b.dataset.delTrack);
+          renderOwnerTab('artists', el, refreshBadges);
+        } catch (err) { showErr(err.message); }
       });
       list.querySelectorAll('.upForm').forEach((f) => f.onsubmit = async (e) => {
         e.preventDefault();
@@ -525,8 +614,10 @@ async function renderOwnerTab(tab, el, refreshBadges) {
           <button class="btn small" data-id="${r.id}" data-done="${r.done ? 0 : 1}">${r.done ? 'Segna da fare' : 'Segna fatta'}</button></div>`);
       });
       el.querySelectorAll('[data-id]').forEach((b) => b.onclick = async () => {
-        await ownerApi(`/api/owner/requests/${b.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ done: Number(b.dataset.done) }) });
-        renderOwnerTab('requests', el, refreshBadges); refreshBadges();
+        try {
+          await ownerApi(`/api/owner/requests/${b.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ done: Number(b.dataset.done) }) });
+          renderOwnerTab('requests', el, refreshBadges); refreshBadges();
+        } catch (err) { showErr(err.message); }
       });
     }
     if (tab === 'bookings') {
@@ -547,8 +638,10 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       });
       el.querySelectorAll('[data-id]').forEach((btn) => btn.onclick = async () => {
         if (!confirm('Cancellare questa prenotazione?')) return;
-        await ownerApi(`/api/owner/bookings/${btn.dataset.id}`, { method: 'DELETE' });
-        renderOwnerTab('bookings', el, refreshBadges);
+        try {
+          await ownerApi(`/api/owner/bookings/${btn.dataset.id}`, { method: 'DELETE' });
+          renderOwnerTab('bookings', el, refreshBadges);
+        } catch (err) { showErr(err.message); }
       });
       el.querySelectorAll('[data-move]').forEach((btn) => btn.onclick = () => {
         const form = el.querySelector(`[data-moveform="${btn.dataset.move}"]`);
@@ -576,7 +669,12 @@ async function renderOwnerTab(tab, el, refreshBadges) {
       notifications.forEach((n) => {
         el.insertAdjacentHTML('beforeend', `<div class="card" style="${n.is_read ? 'opacity:.6' : ''}">${esc(n.text)}<br><span class="muted">${new Date(n.created_at).toLocaleString('it-IT')}</span></div>`);
       });
-      $('#markRead').onclick = async () => { await ownerApi('/api/owner/notifications/read', { method: 'POST' }); renderOwnerTab('notif', el, refreshBadges); refreshBadges(); };
+      $('#markRead').onclick = async () => {
+        try {
+          await ownerApi('/api/owner/notifications/read', { method: 'POST' });
+          renderOwnerTab('notif', el, refreshBadges); refreshBadges();
+        } catch (err) { showErr(err.message); }
+      };
     }
     if (tab === 'backup') {
       el.innerHTML = `<p class="muted">Sul piano gratuito di Render i dati si perdono se il servizio si riavvia o si fa un nuovo deploy. Scarica un backup ogni tanto e conservalo: con “Ripristina” lo rimetti dentro.</p>
@@ -585,37 +683,65 @@ async function renderOwnerTab(tab, el, refreshBadges) {
         <input type="file" id="up" accept=".json">
         <div id="bMsg"></div>`;
       $('#dl').onclick = async () => {
-        const d = await ownerApi('/api/owner/backup');
-        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = 'central-side-backup.json'; a.click();
+        try {
+          const d = await ownerApi('/api/owner/backup');
+          const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = 'central-side-backup.json'; a.click();
+        } catch (err) { showErr(err.message); }
       };
       $('#up').onchange = async (e) => {
         const file = e.target.files[0]; if (!file) return;
-        const dump = JSON.parse(await file.text());
-        if (!confirm('Ripristinare questo backup? I dati attuali saranno sostituiti.')) return;
-        await ownerApi('/api/owner/restore', { method: 'POST', body: JSON.stringify(dump) });
-        $('#bMsg').innerHTML = '<div class="okmsg">Backup ripristinato.</div>';
+        try {
+          const dump = JSON.parse(await file.text());
+          if (!confirm('Ripristinare questo backup? I dati attuali saranno sostituiti.')) return;
+          await ownerApi('/api/owner/restore', { method: 'POST', body: JSON.stringify(dump) });
+          $('#bMsg').innerHTML = '<div class="okmsg">Backup ripristinato.</div>';
+        } catch (err) { $('#bMsg').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
       };
     }
   } catch (e) {
-    if (e.message.includes('Accesso titolare')) { store.ownerToken = null; viewOwnerLogin(); return; }
-    el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    // Solo il 401 vero (sessione scaduta) cancella il token e rimanda al
+    // login. Rete/5xx risalgono a renderOwnerTab, che aspetta il
+    // risveglio del server e riprova.
+    if (isAuthError(e)) { store.ownerToken = null; viewOwnerLogin(); return; }
+    throw e;
   }
 }
 
 // ---------------- avvio ----------------
+function showWaking() {
+  logoutBtn.style.display = 'none';
+  app.innerHTML = `<div class="card"><h2>${WAKING_MSG}</h2><p class="muted">Ci vuole qualche secondo, non chiudere la pagina.</p></div>`;
+}
 (async () => {
   // Il server dice che sito è questo: artisti, titolare o entrambi.
-  try { const c = await api('/api/config'); if (c.mode) SITE_MODE = c.mode; } catch {}
+  // Se si sta svegliando (Render Free) si aspetta e si riprova: mai
+  // decidere la home, né buttare fuori l'utente, per un errore di rete.
+  try {
+    const c = await withWakeRetry(() => api('/api/config'), showWaking);
+    if (c.mode) SITE_MODE = c.mode;
+  } catch {}
   if (SITE_MODE === 'owner') {
-    // Sito privato del titolare: niente area artisti.
+    // Sito privato del titolare: niente area artisti. Se il token non è
+    // più valido lo scopre renderOwnerTab (401) e rimanda al login; se il
+    // server si sta svegliando, l'area aspetta e riprova senza sloggare.
     if (store.ownerToken) { viewOwner(); return; }
     viewOwnerLogin();
     return;
   }
   if (store.artistToken) {
-    try { const d = await artistApi('/api/artist/me'); viewArtist(d.artist.name); return; } catch { store.artistToken = null; }
+    try {
+      const d = await withWakeRetry(() => artistApi('/api/artist/me'), showWaking);
+      viewArtist(d.artist.name);
+      return;
+    } catch (e) {
+      // Solo il 401 vero (sessione scaduta o codice revocato/rigenerato)
+      // cancella il token. Se il server non risponde nemmeno dopo i
+      // tentativi si mostra la home ma il token resta salvato: alla
+      // prossima apertura l'artista entra senza reinserire il codice.
+      if (isAuthError(e)) store.artistToken = null;
+    }
   }
   if (SITE_MODE !== 'artist' && store.ownerToken) { viewOwner(); return; }
   viewHome();
