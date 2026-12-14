@@ -141,6 +141,7 @@ function viewHome() {
           <button class="acc-btn" aria-expanded="false"><span>Ore extra</span><span class="acc-chev" aria-hidden="true">+</span></button>
           <div class="acc-panel" hidden>
             <p>L’ora extra costa <strong>25&nbsp;€</strong>. Se sfori il tempo prenotato, paghi l’ora extra o riprenoti un altro slot. Se arrivi con più di 15 minuti di ritardo, quel tempo è perso: non si recupera.</p>
+            <p>L’ora extra si applica esclusivamente al prolungamento della sessione per il completamento della stessa traccia. Alla chiusura del brano — anche qualora avvenga prima della scadenza del tempo previsto — l’eventuale avvio di una nuova traccia viene considerato come una nuova sessione e pertanto tariffato a prezzo pieno, secondo il pacchetto standard.</p>
           </div>
         </div>
         <div class="acc-item">
